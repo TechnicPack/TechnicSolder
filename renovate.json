@@ -19,6 +19,12 @@
       "enabled": false
     },
     {
+      "description": "Keep the PHP runtime on 8.5",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["php"],
+      "allowedVersions": "<8.6"
+    },
+    {
       "description": "Group all non-major updates into a single PR",
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "non-major dependencies"
