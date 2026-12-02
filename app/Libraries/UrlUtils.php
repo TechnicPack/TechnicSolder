@@ -3,10 +3,15 @@
 namespace App\Libraries;
 
 use GuzzleHttp\Client;
-use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\ConnectTimeoutException;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\NetworkException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
+use GuzzleHttp\Exception\ResponseTimeoutException;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\TransferStats;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class UrlUtils
 {
@@ -60,6 +65,7 @@ class UrlUtils
         // And we log the error to the laravel error log
 
         $client = self::getGuzzleClient($handler);
+        $handlerError = 0;
 
         try {
             $response = $client->get($url, [
@@ -67,6 +73,10 @@ class UrlUtils
                     'User-Agent' => self::USER_AGENT,
                 ],
                 'stream' => true,
+                'on_stats' => function (TransferStats $stats) use (&$handlerError): void {
+                    $error = $stats->getHandlerErrorData();
+                    $handlerError = is_int($error) ? $error : 0;
+                },
             ]);
 
             if ($response->getStatusCode() !== 200) {
@@ -95,8 +105,10 @@ class UrlUtils
                 'md5' => $hash,
                 'filesize' => $filesize,
             ];
-        } catch (ConnectException $e) {
-            $errno = $e->getHandlerContext()['errno'] ?? 0;
+        } catch (NetworkException|ResponseTimeoutException $e) {
+            $errno = $e instanceof ConnectTimeoutException
+                || $e instanceof NetworkTimeoutException
+                || $e instanceof ResponseTimeoutException ? 28 : $handlerError;
 
             $hint = match ($errno) {
                 6 => 'Could not resolve hostname. Verify that SOLDER_REPO_LOCATION points to a valid domain.',
@@ -111,7 +123,8 @@ class UrlUtils
                 'success' => false,
                 'message' => $hint,
             ];
-        } catch (GuzzleException $e) {
+        } catch (GuzzleException|RuntimeException $e) {
+            // Streamed body reads can fail after the request has returned.
             Log::error('Error hashing remote md5: '.$e->getMessage());
 
             return [
