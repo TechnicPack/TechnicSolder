@@ -61,6 +61,23 @@ window.slugify = (text) => {
         .replace(/^-+|-+$/g, '')
 }
 
+Alpine.data('dashboardPanel', (name) => ({
+    open: true,
+
+    init() {
+        const storageKey = 'dashboardPanel:' + name;
+        try {
+            this.open = localStorage.getItem(storageKey) !== 'false';
+        } catch (e) {}
+
+        this.$watch('open', (open) => {
+            try {
+                localStorage.setItem(storageKey, String(open));
+            } catch (e) {}
+        });
+    },
+}));
+
 // Data-driven DataTable component: sort, filter, paginate.
 // Rows are passed as a JSON array. Computed getters (filtered → sorted → paged)
 // drive an x-for template — no DOM manipulation needed.

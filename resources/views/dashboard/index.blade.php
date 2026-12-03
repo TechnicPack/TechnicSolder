@@ -16,7 +16,7 @@
 
     <div class="space-y-6">
         {{-- Recently Updated Modpacks --}}
-        <div class="ui-card" x-data="{ open: true }">
+        <div class="ui-card" x-data="dashboardPanel('recent-modpacks')">
             <button @click="open = !open" class="w-full flex items-center justify-between px-5 py-4 text-left">
                 <h2 class="font-semibold text-gray-900 dark:text-white">Recently Updated Modpacks</h2>
                 <svg class="size-5 text-gray-400 transition-transform" :class="open && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
@@ -60,7 +60,7 @@
         </div>
 
         {{-- Recently Added Mod Versions --}}
-        <div class="ui-card" x-data="{ open: true }">
+        <div class="ui-card" x-data="dashboardPanel('recent-modversions')">
             <button @click="open = !open" class="w-full flex items-center justify-between px-5 py-4 text-left">
                 <h2 class="font-semibold text-gray-900 dark:text-white">Recently Added Mod Versions</h2>
                 <svg class="size-5 text-gray-400 transition-transform" :class="open && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
@@ -112,7 +112,7 @@
         </div>
 
         {{-- Unused Mod Versions --}}
-        <div class="ui-card" x-data="{ open: true }">
+        <div class="ui-card" x-data="dashboardPanel('unused-modversions')">
             <button @click="open = !open" class="w-full flex items-center justify-between px-5 py-4 text-left">
                 <h2 class="font-semibold text-gray-900 dark:text-white">
                     Unused Mod Versions
@@ -157,7 +157,7 @@
         </div>
 
         {{-- Changelog --}}
-        <div class="ui-card" x-data="{ open: true }">
+        <div class="ui-card" x-data="dashboardPanel('changelog')">
             <button @click="open = !open" class="w-full flex items-center justify-between px-5 py-4 text-left">
                 <h2 class="font-semibold text-gray-900 dark:text-white">Changelog</h2>
                 <svg class="size-5 text-gray-400 transition-transform" :class="open && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
