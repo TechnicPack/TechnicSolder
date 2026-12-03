@@ -253,7 +253,7 @@ final class ApiAuthorizationTest extends TestCase
 
     public function test_delete_mod_with_permission(): void
     {
-        $mod = Mod::first();
+        $mod = Mod::create(['name' => 'unused-mod', 'pretty_name' => 'Unused Mod']);
         $token = $this->createUserWithToken(['mods_delete' => true]);
 
         $this->deleteJson('api/mod/'.$mod->name, [], $this->headers($token))->assertOk();
@@ -276,7 +276,7 @@ final class ApiAuthorizationTest extends TestCase
 
         $this->postJson('api/mod/'.$mod->name.'/version', [
             'version' => '9.0.0',
-            'md5' => 'abc123',
+            'md5' => 'bdbc6c6cc48c7b037e4aef64b58258a3',
         ], $this->headers($token))->assertStatus(201);
     }
 

@@ -2,18 +2,22 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\CatalogMutations;
 use App\Http\ApiAuthContext;
 use App\Http\Controllers\Controller;
 use App\Models\Build;
 use App\Models\Mod;
 use App\Models\Modversion;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class ModversionController extends Controller
 {
+    public function __construct(private CatalogMutations $catalog) {}
+
     public function show(string $slug, string $version): JsonResponse
     {
         $auth = ApiAuthContext::fromRequest();
@@ -75,23 +79,13 @@ class ModversionController extends Controller
             return response()->json(['error' => 'Mod not found.'], 404);
         }
 
-        $validator = Validator::make($request->all(), [
-            'version' => 'required',
-            'md5' => 'required',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['error' => $validator->errors()], 422);
+        try {
+            $modversion = $this->catalog->createVersion($mod, $request->all());
+        } catch (ValidationException $exception) {
+            return response()->json(['error' => $exception->errors()], 422);
+        } catch (DomainException $exception) {
+            return response()->json(['error' => $exception->getMessage()], 422);
         }
-
-        if ($mod->versions()->where('version', $request->input('version'))->exists()) {
-            return response()->json(['error' => 'Version already exists for this mod.'], 422);
-        }
-
-        $modversion = $mod->versions()->create($request->only(['version', 'md5', 'filesize', 'notes']));
-
-        Cache::forget('mod:'.$slug);
-        Cache::forget('mods');
 
         return response()->json($modversion, 201);
     }
@@ -112,9 +106,11 @@ class ModversionController extends Controller
             return response()->json(['error' => 'Mod version not found.'], 404);
         }
 
-        $modversion->update($request->only(['md5', 'filesize', 'notes']));
-
-        Cache::forget('mod:'.$slug);
+        try {
+            $modversion = $this->catalog->updateVersion($modversion, $request->only(['md5', 'filesize', 'notes']));
+        } catch (ValidationException $exception) {
+            return response()->json(['error' => $exception->errors()], 422);
+        }
 
         return response()->json($modversion);
     }
@@ -136,16 +132,11 @@ class ModversionController extends Controller
             return response()->json(['error' => 'Mod version not found.'], 404);
         }
 
-        if ($modversion->builds()->exists()) {
-            return response()->json([
-                'error' => 'Mod version is in use by '.$modversion->builds()->count().' build(s) and cannot be deleted.',
-            ], 409);
+        try {
+            $this->catalog->deleteVersion($modversion);
+        } catch (DomainException $exception) {
+            return response()->json(['error' => $exception->getMessage()], 409);
         }
-
-        $modversion->delete();
-
-        Cache::forget('mod:'.$slug);
-        Cache::forget('mods');
 
         return response()->json(['success' => 'Mod version deleted.']);
     }

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CatalogMutations;
 use App\Libraries\UrlUtils;
 use App\Models\Mod;
 use App\Models\Modversion;
+use DomainException;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -12,12 +14,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Request;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ModController extends Controller
 {
+    public function __construct(private CatalogMutations $catalog) {}
+
     public function getIndex(): RedirectResponse
     {
         return redirect('mod/list');
@@ -67,32 +70,11 @@ class ModController extends Controller
     {
         $this->authorize('create', Mod::class);
 
-        $rules = [
-            'name' => 'required|unique:mods',
-            'pretty_name' => 'required',
-            'link' => 'nullable|url',
-        ];
-        $messages = [
-            'name.required' => 'You must fill in a mod slug name.',
-            'name.unique' => 'The slug you entered is already taken',
-            'pretty_name.required' => 'You must enter in a mod name',
-            'link.url' => 'You must enter a properly formatted Website',
-        ];
-
-        $validation = Validator::make(Request::all(), $rules, $messages);
-        if ($validation->fails()) {
-            return redirect('mod/create')->withErrors($validation->messages());
+        try {
+            $mod = $this->catalog->createMod(Request::all());
+        } catch (ValidationException $exception) {
+            return redirect('mod/create')->withErrors($exception->errors());
         }
-
-        $mod = new Mod;
-        $mod->name = Str::slug(Request::input('name'));
-        $mod->pretty_name = Request::input('pretty_name');
-        $mod->author = Request::input('author');
-        $mod->description = Request::input('description');
-        $mod->link = Request::input('link');
-        $mod->notes = Request::input('notes');
-        $mod->save();
-        Cache::forget('mods');
 
         return redirect('mod/view/'.$mod->id);
     }
@@ -118,33 +100,11 @@ class ModController extends Controller
 
         $this->authorize('update', $mod);
 
-        $rules = [
-            'pretty_name' => 'required',
-            'name' => 'required|unique:mods,name,'.$mod->id,
-            'link' => 'nullable|url',
-        ];
-
-        $messages = [
-            'name.required' => 'You must fill in a mod slug name.',
-            'name.unique' => 'The slug you entered is already in use by another mod',
-            'pretty_name.required' => 'You must enter in a mod name',
-            'link.url' => 'You must enter a properly formatted Website',
-        ];
-
-        $validation = Validator::make(Request::all(), $rules, $messages);
-        if ($validation->fails()) {
-            return redirect('mod/view/'.$mod->id)->withErrors($validation->messages());
+        try {
+            $mod = $this->catalog->updateMod($mod, Request::all());
+        } catch (ValidationException $exception) {
+            return redirect('mod/view/'.$mod->id)->withErrors($exception->errors());
         }
-
-        $mod->pretty_name = Request::input('pretty_name');
-        $mod->name = Request::input('name');
-        $mod->author = Request::input('author');
-        $mod->description = Request::input('description');
-        $mod->link = Request::input('link');
-        $mod->notes = Request::input('notes');
-        $mod->save();
-        Cache::forget('mod:'.$mod->name);
-        Cache::forget('mods');
 
         return redirect('mod/view/'.$mod->id)->with('success', 'Mod successfully edited.');
     }
@@ -158,13 +118,11 @@ class ModController extends Controller
 
         $this->authorize('delete', $mod);
 
-        foreach ($mod->versions as $ver) {
-            $ver->builds()->sync([]);
-            $ver->delete();
+        try {
+            $this->catalog->deleteMod($mod);
+        } catch (DomainException $exception) {
+            return redirect('mod/delete/'.$mod->id)->withErrors([$exception->getMessage()]);
         }
-        $mod->delete();
-        Cache::forget('mod:'.$mod->name);
-        Cache::forget('mods');
 
         return redirect('mod/list')->with('success', 'Mod deleted!');
     }
@@ -194,39 +152,25 @@ class ModController extends Controller
             ]);
         }
 
-        $md5 = is_string($md5) ? $md5 : '';
-
-        if ($md5 !== '' && ! preg_match('/^[a-f0-9]{32}$/i', $md5)) {
-            return response()->json([
-                'status' => 'error',
-                'reason' => 'Invalid MD5 hash format',
-            ]);
+        try {
+            if ($md5 !== null && $md5 !== '') {
+                $ver = $this->catalog->updateVersion($ver, ['md5' => $md5]);
+            } else {
+                $md5Request = $this->mod_md5($ver->mod, $ver->version);
+                if (! $md5Request['success']) {
+                    return response()->json([
+                        'status' => 'error',
+                        'reason' => 'MD5 hashing failed. '.$md5Request['message'],
+                    ]);
+                }
+                $ver = $this->catalog->updateVersion($ver, [
+                    'md5' => $md5Request['md5'],
+                    'filesize' => $md5Request['filesize'],
+                ]);
+            }
+        } catch (ValidationException $exception) {
+            return response()->json(['status' => 'error', 'reason' => $exception->validator->errors()->first()]);
         }
-
-        if ($md5 !== '') {
-            $ver->md5 = $md5;
-            $ver->save();
-
-            return response()->json([
-                'status' => 'success',
-                'version_id' => $ver->id,
-                'md5' => $ver->md5,
-                'filesize' => $ver->humanFilesize(),
-            ]);
-        }
-
-        $md5Request = $this->mod_md5($ver->mod, $ver->version);
-
-        if (! $md5Request['success']) {
-            return response()->json([
-                'status' => 'error',
-                'reason' => 'MD5 hashing failed. '.$md5Request['message'],
-            ]);
-        }
-
-        $ver->filesize = $md5Request['filesize'];
-        $ver->md5 = $md5Request['md5'];
-        $ver->save();
 
         return response()->json([
             'status' => 'success',
@@ -262,58 +206,40 @@ class ModController extends Controller
             ]);
         }
 
-        if (Modversion::where([
-            'mod_id' => $mod_id,
-            'version' => $version,
-        ])->count() > 0) {
-            return response()->json([
-                'status' => 'error',
-                'reason' => 'That mod version already exists',
-            ]);
+        try {
+            $data = ['version' => $version];
+            if ($md5 !== null && $md5 !== '') {
+                $data['md5'] = $md5;
+            }
+            if (Request::has('filesize')) {
+                $data['filesize'] = Request::input('filesize');
+            }
+            $this->catalog->validateVersion($data, false);
+            if ($mod->versions()->where('version', $version)->exists()) {
+                return response()->json(['status' => 'error', 'reason' => 'That mod version already exists']);
+            }
+            if (! isset($data['md5'])) {
+                $file_md5 = $this->mod_md5($mod, $version);
+                if (! $file_md5['success']) {
+                    return response()->json([
+                        'status' => 'error',
+                        'reason' => 'MD5 hashing failed. '.$file_md5['message'],
+                    ]);
+                }
+                $data['md5'] = $file_md5['md5'];
+                $data['filesize'] = $file_md5['filesize'];
+            }
+            $ver = $this->catalog->createVersion($mod, $data);
+        } catch (ValidationException $exception) {
+            return response()->json(['status' => 'error', 'reason' => $exception->validator->errors()->first()]);
+        } catch (DomainException $exception) {
+            return response()->json(['status' => 'error', 'reason' => 'That mod version already exists']);
         }
-
-        $md5 = is_string($md5) ? $md5 : '';
-
-        if ($md5 !== '' && ! preg_match('/^[a-f0-9]{32}$/i', $md5)) {
-            return response()->json([
-                'status' => 'error',
-                'reason' => 'Invalid MD5 hash format',
-            ]);
-        }
-
-        $ver = new Modversion;
-        $ver->mod_id = $mod->id;
-        $ver->version = $version;
-
-        if ($md5 !== '') {
-            $ver->md5 = $md5;
-            $ver->save();
-
-            return response()->json([
-                'status' => 'success',
-                'version' => $ver->version,
-                'version_id' => $ver->id,
-                'md5' => $ver->md5,
-                'filesize' => $ver->humanFilesize(),
-            ]);
-        }
-
-        $file_md5 = $this->mod_md5($mod, $version);
-
-        if (! $file_md5['success']) {
-            return response()->json([
-                'status' => 'error',
-                'reason' => 'MD5 hashing failed. '.$file_md5['message'],
-            ]);
-        }
-
-        $ver->filesize = $file_md5['filesize'];
-        $ver->md5 = $file_md5['md5'];
-        $ver->save();
 
         return response()->json([
             'status' => 'success',
             'version' => $ver->version,
+            'version_id' => $ver->id,
             'md5' => $ver->md5,
             'filesize' => $ver->humanFilesize(),
         ]);
@@ -335,10 +261,11 @@ class ModController extends Controller
             ]);
         }
 
-        $ver->notes = Request::input('notes');
-        $ver->save();
-
-        Cache::forget('mod:'.$ver->mod->name);
+        try {
+            $ver = $this->catalog->updateVersion($ver, ['notes' => Request::input('notes')]);
+        } catch (ValidationException $exception) {
+            return response()->json(['status' => 'error', 'reason' => $exception->validator->errors()->first()]);
+        }
 
         return response()->json([
             'status' => 'success',
@@ -369,17 +296,16 @@ class ModController extends Controller
             ]);
         }
 
-        if ($ver->builds()->exists()) {
-            return response()->json([
-                'status' => 'error',
-                'reason' => 'This version is in use by '.
-                    $ver->builds()->count().' build(s) and cannot be deleted.',
-            ]);
-        }
-
         $old_id = $ver->id;
         $old_version = $ver->version;
-        $ver->delete();
+        try {
+            $this->catalog->deleteVersion($ver);
+        } catch (DomainException $exception) {
+            return response()->json([
+                'status' => 'error',
+                'reason' => str_replace('Mod version', 'This version', $exception->getMessage()),
+            ]);
+        }
 
         return response()->json([
             'status' => 'success',

@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\CatalogMutations;
 use App\Http\Controllers\Controller;
 use App\Models\Mod;
 use App\Models\User;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class ModController extends Controller
 {
+    public function __construct(private CatalogMutations $catalog) {}
+
     public function index(): JsonResponse
     {
         $mods = Cache::remember('mods', now()->addMinutes(5), function () {
@@ -58,19 +62,11 @@ class ModController extends Controller
     {
         $this->authorize('create', Mod::class);
 
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|unique:mods',
-            'pretty_name' => 'required',
-            'link' => 'nullable|url',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['error' => $validator->errors()], 422);
+        try {
+            $mod = $this->catalog->createMod($request->all());
+        } catch (ValidationException $exception) {
+            return response()->json(['error' => $exception->errors()], 422);
         }
-
-        $mod = Mod::create($request->only(['name', 'pretty_name', 'description', 'author', 'link', 'notes']));
-
-        Cache::forget('mods');
 
         return response()->json($mod, 201);
     }
@@ -85,24 +81,11 @@ class ModController extends Controller
 
         $this->authorize('update', $mod);
 
-        $validator = Validator::make($request->all(), [
-            'name' => 'sometimes|required|unique:mods,name,'.$mod->id,
-            'pretty_name' => 'sometimes|required',
-            'link' => 'nullable|url',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['error' => $validator->errors()], 422);
+        try {
+            $mod = $this->catalog->updateMod($mod, $request->all());
+        } catch (ValidationException $exception) {
+            return response()->json(['error' => $exception->errors()], 422);
         }
-
-        $oldName = $mod->name;
-        $mod->update($request->only(['name', 'pretty_name', 'description', 'author', 'link', 'notes']));
-
-        Cache::forget('mod:'.$oldName);
-        if ($oldName !== $mod->name) {
-            Cache::forget('mod:'.$mod->name);
-        }
-        Cache::forget('mods');
 
         return response()->json($mod);
     }
@@ -117,15 +100,11 @@ class ModController extends Controller
 
         $this->authorize('delete', $mod);
 
-        foreach ($mod->versions as $version) {
-            $version->builds()->detach();
-            $version->delete();
+        try {
+            $this->catalog->deleteMod($mod);
+        } catch (DomainException $exception) {
+            return response()->json(['error' => $exception->getMessage()], 409);
         }
-
-        $mod->delete();
-
-        Cache::forget('mod:'.$slug);
-        Cache::forget('mods');
 
         return response()->json(['success' => 'Mod deleted.']);
     }

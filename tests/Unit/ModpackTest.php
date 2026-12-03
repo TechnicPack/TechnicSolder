@@ -8,6 +8,7 @@ use App\Models\Mod;
 use App\Models\Modpack;
 use App\Models\Modversion;
 use App\Models\User;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -309,7 +310,7 @@ final class ModpackTest extends TestCase
 
     public function test_modify_batch_version_updates_multiple_mods(): void
     {
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class);
+        $this->withoutMiddleware(PreventRequestForgery::class);
 
         $modpack = Modpack::firstOrFail();
         $build = $modpack->builds()->firstOrFail();
@@ -319,7 +320,7 @@ final class ModpackTest extends TestCase
         $newVersion = Modversion::create([
             'mod_id' => $mod->id,
             'version' => '2.0',
-            'md5' => 'abc123',
+            'md5' => 'bdbc6c6cc48c7b037e4aef64b58258a3',
         ]);
 
         $response = $this->post('/modpack/modify/batch-version', [
@@ -350,7 +351,7 @@ final class ModpackTest extends TestCase
 
     public function test_modify_batch_version_with_empty_changes(): void
     {
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class);
+        $this->withoutMiddleware(PreventRequestForgery::class);
 
         $modpack = Modpack::firstOrFail();
         $build = $modpack->builds()->firstOrFail();
@@ -386,7 +387,7 @@ final class ModpackTest extends TestCase
             'mod-version' => '2.0',
         ], ['X-Requested-With' => 'XMLHttpRequest']);
 
-        $response->assertOk();
+        $response->assertStatus(422);
         $response->assertJson([
             'status' => 'failed',
             'reason' => 'This mod already exists in the build',

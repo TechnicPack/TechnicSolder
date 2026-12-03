@@ -12,12 +12,12 @@
             <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Delete Request for {{ $mod->name }}</h2>
         </div>
         <div class="p-5">
+            @include('partial.form-errors')
             <div class="mb-4 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
                 <p class="text-sm text-red-700 dark:text-red-300 mb-2">
-                    Deleting a mod can have serious repercussions. All associated modpacks and builds using this mod will
-                    have the mod forcefully stripped from their build history. This includes every version of the mod in
-                    every build it existed in. This tool should mainly be used to delete a mod you created by mistake or are
-                    entirely sure is no longer needed.
+                    A mod cannot be deleted while any of its versions are used by a build.
+                    Remove those versions from all builds first. Deleting an unused mod removes all
+                    of its versions without changing any build history.
                 </p>
                 <p class="text-sm text-red-700 dark:text-red-300 font-semibold">
                     Please carefully check the versions list before removing the mod!

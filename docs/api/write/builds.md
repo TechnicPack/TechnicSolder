@@ -1,5 +1,13 @@
 # Builds
 
+Publication validates the build's recorded metadata and mod assignments, including
+MD5 format, safe package identifiers, nonnegative sizes when supplied, and one
+version per mod. These checks also apply when editing published builds and cloning
+published builds. Invalid changes return `422` without changing the build.
+Empty builds are allowed for vanilla installations. Solder does not contact the
+external repository during publication; passing validation does not guarantee
+that archives are available or unchanged.
+
 ## POST /api/modpack/{slug}/build
 
 Create a new build for a modpack.

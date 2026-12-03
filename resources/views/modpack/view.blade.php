@@ -104,7 +104,7 @@
                                             <input autocomplete="off"
                                                    type="checkbox"
                                                    :checked="row.is_published"
-                                                   @change="togglePublished(row.id, $event.target.checked)"
+                                                   @change="togglePublished(row, $event.target)"
                                                    class="ui-checkbox dark:bg-gray-800">
                                         </td>
                                         <td class="px-5 py-3 hidden md:table-cell">
@@ -171,14 +171,22 @@
                     }
                 },
 
-                async togglePublished(buildId, checked) {
+                async togglePublished(row, checkbox) {
+                    checkbox.disabled = true;
                     try {
                         const data = await window.ajaxPost(
-                            `{{ url('modpack/modify/published') }}?build=${buildId}&published=${checked ? 1 : 0}`
+                            `{{ url('modpack/modify/published') }}?build=${row.id}&published=${checkbox.checked ? 1 : 0}`
                         );
+                        if (!data.success) {
+                            throw new Error(data.reason || data.message || 'Unable to change publication status');
+                        }
+                        row.is_published = checkbox.checked;
                         Alpine.store('toasts').add(data.success, 'success');
                     } catch (error) {
+                        checkbox.checked = Boolean(Number(row.is_published));
                         Alpine.store('toasts').add(error.message || 'An unknown error occurred', 'error');
+                    } finally {
+                        checkbox.disabled = false;
                     }
                 },
 

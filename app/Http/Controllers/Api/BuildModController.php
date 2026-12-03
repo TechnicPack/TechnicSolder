@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\BuildMutations;
 use App\Http\Controllers\Controller;
 use App\Models\Build;
 use App\Models\Mod;
@@ -9,11 +10,13 @@ use App\Models\Modpack;
 use App\Models\Modversion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class BuildModController extends Controller
 {
+    public function __construct(private BuildMutations $mutations) {}
+
     public function store(Request $request, string $slug, string $version): JsonResponse
     {
         $modpack = Modpack::where('slug', $slug)->first();
@@ -53,22 +56,11 @@ class BuildModController extends Controller
             return response()->json(['error' => 'Mod version not found.'], 404);
         }
 
-        if ($build->modversions()->where('modversion_id', $modversion->id)->exists()) {
-            return response()->json(['error' => 'Mod version already in build.'], 422);
+        try {
+            $this->mutations->add($build, $modversion);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->validator->errors()->first()], 422);
         }
-
-        $existingModversion = $build->modversions()->whereHas('mod', function ($q) use ($mod) {
-            $q->where('id', $mod->id);
-        })->first();
-
-        if ($existingModversion) {
-            return response()->json(['error' => 'Another version of this mod is already in the build. Use PUT to update it.'], 422);
-        }
-
-        $build->modversions()->attach($modversion->id);
-
-        Cache::forget('modpack:'.$slug.':build:'.$version);
-        Cache::forget('modpack:'.$slug);
 
         return response()->json(['success' => 'Mod added to build.'], 201);
     }
@@ -120,11 +112,14 @@ class BuildModController extends Controller
             return response()->json(['error' => 'Mod not in this build.'], 404);
         }
 
-        $build->modversions()->detach($oldModversion->id);
-        $build->modversions()->attach($newModversion->id);
-
-        Cache::forget('modpack:'.$slug.':build:'.$version);
-        Cache::forget('modpack:'.$slug);
+        try {
+            $this->mutations->replace($build, [[
+                'old_modversion_id' => $oldModversion->id,
+                'new_modversion_id' => $newModversion->id,
+            ]]);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->validator->errors()->first()], 422);
+        }
 
         return response()->json(['success' => 'Mod version updated in build.']);
     }
@@ -161,10 +156,11 @@ class BuildModController extends Controller
             return response()->json(['error' => 'Mod not in this build.'], 404);
         }
 
-        $build->modversions()->detach($modversion->id);
-
-        Cache::forget('modpack:'.$slug.':build:'.$version);
-        Cache::forget('modpack:'.$slug);
+        try {
+            $this->mutations->remove($build, $modversion->id);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->validator->errors()->first()], 422);
+        }
 
         return response()->json(['success' => 'Mod removed from build.']);
     }

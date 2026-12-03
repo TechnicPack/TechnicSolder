@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\BuildMutations;
 use App\Http\ApiAuthContext;
 use App\Http\Controllers\Controller;
-use App\Models\Build;
 use App\Models\Modpack;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
 
 class ModpackController extends Controller
 {
+    public function __construct(private BuildMutations $mutations) {}
+
     public function index(): JsonResponse
     {
         $auth = ApiAuthContext::fromRequest();
@@ -123,20 +125,9 @@ class ModpackController extends Controller
             $newModpack->save();
 
             foreach ($modpack->builds as $build) {
-                $newBuild = new Build;
-                $newBuild->modpack_id = $newModpack->id;
-                $newBuild->version = $build->version;
-                $newBuild->minecraft = $build->minecraft;
-                $newBuild->forge = $build->forge;
-                $newBuild->is_published = $build->is_published;
-                $newBuild->private = $build->private;
-                $newBuild->min_java = $build->min_java;
-                $newBuild->java_runtime = $build->java_runtime;
-                $newBuild->min_memory = $build->min_memory;
-                $newBuild->save();
-
-                $versionIds = $build->modversions->pluck('id')->toArray();
-                $newBuild->modversions()->sync($versionIds);
+                $this->mutations->create($newModpack, $build->only([
+                    'version', 'minecraft', 'forge', 'is_published', 'private', 'min_java', 'java_runtime', 'min_memory',
+                ]), $build);
             }
 
             return $newModpack;

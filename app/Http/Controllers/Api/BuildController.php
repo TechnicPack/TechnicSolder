@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\BuildMutations;
 use App\Http\ApiAuthContext;
 use App\Http\Controllers\Controller;
-use App\JavaRuntimesEnum;
 use App\Models\Build;
 use App\Models\Modpack;
 use Illuminate\Http\JsonResponse;
@@ -12,10 +12,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Request as RequestFacade;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class BuildController extends Controller
 {
+    public function __construct(private BuildMutations $mutations) {}
+
     public function show(string $slug, string $version): JsonResponse
     {
         $auth = ApiAuthContext::fromRequest();
@@ -88,19 +90,12 @@ class BuildController extends Controller
         $this->authorize('create', [Build::class, $modpack]);
 
         $validator = Validator::make($request->all(), [
-            'version' => 'required',
-            'minecraft' => 'required',
-            'java_runtime' => ['nullable', 'string', Rule::enum(JavaRuntimesEnum::class)],
             'clone_from' => 'sometimes|string',
             'clone_from_modpack' => 'sometimes|string|exists:modpacks,slug',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['error' => $validator->errors()], 422);
-        }
-
-        if ($modpack->builds()->where('version', $request->input('version'))->exists()) {
-            return response()->json(['error' => 'Build version already exists for this modpack.'], 422);
         }
 
         // Validate clone source before creating the build
@@ -124,16 +119,13 @@ class BuildController extends Controller
             }
         }
 
-        /** @var Build $build */
-        $build = $modpack->builds()->create($request->only([
-            'version', 'minecraft', 'forge', 'is_published', 'private', 'min_java', 'java_runtime', 'min_memory',
-        ]));
-
-        if ($cloneSource) {
-            $build->modversions()->sync($cloneSource->modversions->pluck('id'));
+        try {
+            $build = $this->mutations->create($modpack, $request->only([
+                'version', 'minecraft', 'forge', 'is_published', 'private', 'min_java', 'java_runtime', 'min_memory',
+            ]), $cloneSource);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->errors()], 422);
         }
-
-        Cache::forget('modpack:'.$slug);
 
         return response()->json($build, 201);
     }
@@ -155,22 +147,12 @@ class BuildController extends Controller
             return response()->json(['error' => 'Build not found.'], 404);
         }
 
-        $validator = Validator::make($request->all(), [
-            'java_runtime' => ['nullable', 'string', Rule::enum(JavaRuntimesEnum::class)],
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['error' => $validator->errors()], 422);
-        }
-
-        $build->update($request->only([
-            'version', 'minecraft', 'forge', 'is_published', 'private', 'min_java', 'java_runtime', 'min_memory',
-        ]));
-
-        Cache::forget('modpack:'.$slug);
-        Cache::forget('modpack:'.$slug.':build:'.$version);
-        if ($version !== $build->version) {
-            Cache::forget('modpack:'.$slug.':build:'.$build->version);
+        try {
+            $build = $this->mutations->update($build, $request->only([
+                'version', 'minecraft', 'forge', 'is_published', 'private', 'min_java', 'java_runtime', 'min_memory',
+            ]));
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->errors()], 422);
         }
 
         return response()->json($build);

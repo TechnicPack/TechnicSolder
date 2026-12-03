@@ -39,6 +39,25 @@ docker compose up -d --build
 
 The container entrypoint handles migrations and optimization automatically on startup.
 
+## Catalog Integrity Migration
+
+Before upgrading, put every Solder instance into maintenance mode and stop background jobs, integrations, and other processes that can write to its database. Keep them stopped until migrations finish. For Docker deployments, stop other application replicas before starting the updated container, which runs migrations automatically.
+
+The catalog integrity migration checks for:
+
+- Duplicate mod versions with the same mod and version label.
+- Duplicate builds with the same modpack and version label.
+- Duplicate links between a build and a mod version.
+- Mod versions without a mod, builds without a modpack, or build membership links without an existing build or mod version.
+
+If any check fails, this migration stops **before changing any schema or data**. The error identifies each affected relationship and an example record or duplicate key. It never deletes or merges records automatically.
+
+Keep Solder offline, retain your backup, and review the reported records with your database administrator. Restore missing parents or correct links and version labels according to the intended catalog contents; remove records only after explicitly deciding that their data is unwanted. Rerun `php artisan migrate` after resolving the conflicts. Each run may identify further examples.
+
+Once installed, the database rejects duplicate keys and broken references. A mod version referenced by a build cannot be deleted, nor can a mod with remaining versions or a modpack with remaining builds. Deleting a build removes its membership links, not its mod versions.
+
+MySQL and MariaDB upgrades also align relationship columns with the existing unsigned integer IDs. Allow time for table alterations and index creation. Their schema changes are not transactional: if a database error occurs after the preflight succeeds, keep writers stopped and restore the backup or have your database administrator repair the partially applied migration before retrying. Rolling back removes the new constraints but keeps unsigned relationship columns, avoiding truncation of IDs created after the upgrade.
+
 ## Branch Rename
 
 The `dev` branch has been renamed to `main`, and the `master` branch has been removed. If your local clone still tracks the old branch, update it with:

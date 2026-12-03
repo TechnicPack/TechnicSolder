@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BuildMutations;
 use App\JavaRuntimesEnum;
 use App\JavaVersionsEnum;
 use App\Libraries\MinecraftUtils;
@@ -20,11 +21,14 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ModpackController extends Controller
 {
+    public function __construct(private BuildMutations $mutations) {}
+
     public function getIndex(): RedirectResponse
     {
         return redirect('modpack/list');
@@ -177,40 +181,20 @@ class ModpackController extends Controller
                 ->withInput();
         }
 
-        // Wrap changes inside a transaction so potential modpack changes also get rolled back if anything fails
-        DB::transaction(function () use ($build) {
-            $oldVersion = $build->version;
-
-            $build->version = Request::input('version');
-
-            $minecraft = Request::input('minecraft');
-
-            $build->minecraft = $minecraft;
-            $build->min_java = Request::input('java-version');
-            if (Request::has('java-runtime')) {
-                $build->java_runtime = Request::input('java-runtime');
-            }
-            $build->min_memory = Request::input('memory-enabled') ? Request::input('memory') : 0;
-            $build->save();
-
-            // If the build's name/version changes then we need to check the modpack's latest/recommended build
-            if ($oldVersion !== $build->version) {
-                // Update the modpack's latest build if this was it
-                if ($build->modpack->latest === $oldVersion) {
-                    $build->modpack->latest = $build->version;
-                    $build->modpack->save();
-                }
-
-                // Update the modpack's recommended build if this was it
-                if ($build->modpack->recommended === $oldVersion) {
-                    $build->modpack->recommended = $build->version;
-                    $build->modpack->save();
-                }
-            }
-        });
-
-        Cache::forget('modpack:'.$build->modpack->slug);
-        Cache::forget('modpack:'.$build->modpack->slug.':build:'.$build->version);
+        $attributes = [
+            'version' => Request::input('version'),
+            'minecraft' => Request::input('minecraft'),
+            'min_java' => Request::input('java-version'),
+            'min_memory' => Request::boolean('memory-enabled') ? Request::input('memory') : 0,
+        ];
+        if (Request::has('java-runtime')) {
+            $attributes['java_runtime'] = Request::input('java-runtime');
+        }
+        try {
+            $build = $this->mutations->update($build, $attributes);
+        } catch (ValidationException $e) {
+            return redirect('modpack/build/'.$build->id.'/edit')->withErrors($e->errors())->withInput();
+        }
 
         return redirect('modpack/build/'.$build->id);
     }
@@ -339,31 +323,26 @@ class ModpackController extends Controller
             return redirect('modpack/add-build/'.$modpack_id)->withErrors($validation->messages())->withInput();
         }
 
-        $clone = Request::input('clone');
-        $build = new Build;
-        $build->modpack_id = $modpack->id;
-        $build->version = Request::input('version');
-
-        $minecraft = Request::input('minecraft');
-
-        $build->minecraft = $minecraft;
-        $build->min_java = Request::input('java-version');
-        $build->java_runtime = Request::input('java-runtime');
-        $build->min_memory = Request::input('memory-enabled') ? Request::input('memory') : 0;
-        $build->save();
-        Cache::forget('modpack:'.$modpack->slug);
-        if (! empty($clone)) {
-            $clone_build = Build::with('modpack')->find($clone);
-            if (! $clone_build) {
-                return redirect('modpack/build/'.$build->id)
-                    ->withErrors(['Clone source build not found.']);
+        $source = null;
+        if (Request::filled('clone')) {
+            $source = Build::find(Request::input('clone'));
+            if (! $source) {
+                return redirect('modpack/add-build/'.$modpack_id)->withErrors(['Clone source build not found.'])->withInput();
             }
-            if (! Auth::user()->permission->canAccessModpack($clone_build->modpack_id)) {
-                return redirect('modpack/build/'.$build->id)
-                    ->withErrors(['You do not have permission to clone from that modpack.']);
+            if (! Auth::user()->permission->canAccessModpack($source->modpack_id)) {
+                return redirect('modpack/add-build/'.$modpack_id)->withErrors(['You do not have permission to clone from that modpack.'])->withInput();
             }
-            $version_ids = $clone_build->modversions()->pluck('modversions.id')->toArray();
-            $build->modversions()->sync($version_ids);
+        }
+        try {
+            $build = $this->mutations->create($modpack, [
+                'version' => Request::input('version'),
+                'minecraft' => Request::input('minecraft'),
+                'min_java' => Request::input('java-version'),
+                'java_runtime' => Request::input('java-runtime'),
+                'min_memory' => Request::boolean('memory-enabled') ? Request::input('memory') : 0,
+            ], $source);
+        } catch (ValidationException $e) {
+            return redirect('modpack/add-build/'.$modpack_id)->withErrors($e->errors())->withInput();
         }
 
         return redirect('modpack/build/'.$build->id);
@@ -482,20 +461,9 @@ class ModpackController extends Controller
             $newModpack->save();
 
             foreach ($modpack->builds as $build) {
-                $newBuild = new Build;
-                $newBuild->modpack_id = $newModpack->id;
-                $newBuild->version = $build->version;
-                $newBuild->minecraft = $build->minecraft;
-                $newBuild->forge = $build->forge;
-                $newBuild->is_published = $build->is_published;
-                $newBuild->private = $build->private;
-                $newBuild->min_java = $build->min_java;
-                $newBuild->java_runtime = $build->java_runtime;
-                $newBuild->min_memory = $build->min_memory;
-                $newBuild->save();
-
-                $versionIds = $build->modversions->pluck('id')->toArray();
-                $newBuild->modversions()->sync($versionIds);
+                $this->mutations->create($newModpack, $build->only([
+                    'version', 'minecraft', 'forge', 'is_published', 'private', 'min_java', 'java_runtime', 'min_memory',
+                ]), $build);
             }
 
             return $newModpack;
@@ -632,80 +600,53 @@ class ModpackController extends Controller
             abort(400);
         }
 
-        switch ($action) {
-            case 'version': // Change mod version in a build
-                $version_id = Request::input('version');
-                $modversion_id = Request::input('modversion_id');
-                $build = Build::with('modpack')->findOrFail(Request::input('build_id'));
-                $this->authorize('update', [Build::class, $build->modpack]);
-                $affected = DB::table('build_modversion')
-                    ->where('build_id', '=', $build->id)
-                    ->where('modversion_id', '=', $modversion_id)
-                    ->update(['modversion_id' => $version_id]);
-                if ($affected == 0) {
-                    if ($modversion_id != $version_id) {
-                        $status = 'failed';
-                    } else {
-                        $status = 'aborted';
-                    }
-                } else {
+        try {
+            switch ($action) {
+                case 'version': // Change mod version in a build
+                    $version_id = Request::input('version');
+                    $modversion_id = Request::input('modversion_id');
+                    $build = Build::with('modpack')->findOrFail(Request::input('build_id'));
+                    $this->authorize('update', [Build::class, $build->modpack]);
+                    $affected = $this->mutations->replace($build, [[
+                        'old_modversion_id' => $modversion_id,
+                        'new_modversion_id' => $version_id,
+                    ]]);
+                    $status = $affected ? 'success' : 'aborted';
+
+                    return response()->json([
+                        'status' => $status,
+                        'reason' => 'Rows Affected: '.$affected,
+                    ]);
+                case 'delete': // Remove mod version from build
+                    $build = Build::with('modpack')->findOrFail(Request::input('build_id'));
+                    $this->authorize('update', [Build::class, $build->modpack]);
+                    $data = Validator::make(Request::all(), [
+                        'modversion_id' => ['required', 'integer', 'min:1'],
+                    ])->validate();
+                    $this->mutations->remove($build, (int) $data['modversion_id']);
+                    $affected = 1;
                     $status = 'success';
-                    Cache::forget('modpack:'.$build->modpack->slug.':build:'.$build->version);
-                }
 
-                return response()->json([
-                    'status' => $status,
-                    'reason' => 'Rows Affected: '.$affected,
-                ]);
-            case 'delete': // Remove mod version from build
-                $build = Build::with('modpack')->findOrFail(Request::input('build_id'));
-                $this->authorize('update', [Build::class, $build->modpack]);
-                $affected = DB::table('build_modversion')
-                    ->where('build_id', '=', $build->id)
-                    ->where('modversion_id', '=', Request::input('modversion_id'))
-                    ->delete();
-                $status = 'success';
-                if ($affected == 0) {
-                    $status = 'failed';
-                } else {
-                    Cache::forget('modpack:'.$build->modpack->slug.':build:'.$build->version);
-                }
-
-                return response()->json([
-                    'status' => $status,
-                    'reason' => 'Rows Affected: '.$affected,
-                ]);
-            case 'add': // Add mod version to build
-                $build = Build::findOrFail(Request::input('build'));
-                $this->authorize('update', [Build::class, $build->modpack]);
-                $mod = Mod::where('name', '=', Request::input('mod-name'))->firstOrFail();
-                $ver = Modversion::where('mod_id', '=', $mod->id)
-                    ->where('version', '=', Request::input('mod-version'))
-                    ->first();
-
-                if (! $ver) {
                     return response()->json([
-                        'status' => 'failed',
-                        'reason' => 'No such mod version exists',
+                        'status' => $status,
+                        'reason' => 'Rows Affected: '.$affected,
                     ]);
-                }
+                case 'add': // Add mod version to build
+                    $build = Build::findOrFail(Request::input('build'));
+                    $this->authorize('update', [Build::class, $build->modpack]);
+                    $mod = Mod::where('name', '=', Request::input('mod-name'))->firstOrFail();
+                    $ver = Modversion::where('mod_id', '=', $mod->id)
+                        ->where('version', '=', Request::input('mod-version'))
+                        ->first();
 
-                $existing = DB::table('build_modversion')
-                    ->join('modversions', 'modversions.id', '=', 'build_modversion.modversion_id')
-                    ->where('build_modversion.build_id', '=', $build->id)
-                    ->where('modversions.mod_id', '=', $mod->id)
-                    ->exists();
-                if ($existing) {
-                    return response()->json([
-                        'status' => 'failed',
-                        'reason' => 'This mod already exists in the build',
-                    ]);
-                } else {
-                    $build->modversions()->attach($ver->id);
+                    if (! $ver) {
+                        return response()->json([
+                            'status' => 'failed',
+                            'reason' => 'No such mod version exists',
+                        ]);
+                    }
 
-                    Cache::forget('modpack:'.$build->modpack->slug);
-                    Cache::forget('modpack:'.$build->modpack->slug.':build:'.$build->version);
-
+                    $this->mutations->add($build, $ver);
                     $allVersions = $mod->versions->sortByDesc('version', SORT_NATURAL | SORT_FLAG_CASE)->values()->map(fn (Modversion $v) => [
                         'id' => $v->id,
                         'version' => $v->version,
@@ -720,108 +661,84 @@ class ModpackController extends Controller
                         'modversion_id' => $ver->id,
                         'versions' => $allVersions,
                     ]);
-                }
-            case 'recommended': // Set recommended build
-                $modpack = Modpack::findOrFail(Request::input('modpack'));
-                $this->authorize('update', $modpack);
-                $new_version = Request::input('recommended');
-                $modpack->recommended = $new_version;
-                $modpack->save();
 
-                Cache::forget('modpack:'.$modpack->slug);
+                case 'recommended': // Set recommended build
+                    $modpack = Modpack::findOrFail(Request::input('modpack'));
+                    $this->authorize('update', $modpack);
+                    $new_version = Request::input('recommended');
+                    $modpack->recommended = $new_version;
+                    $modpack->save();
 
-                return response()->json([
-                    'success' => 'Updated '.$modpack->name."'s recommended build to ".$new_version,
-                    'version' => $new_version,
-                ]);
-            case 'latest': // Set latest build
-                $modpack = Modpack::findOrFail(Request::input('modpack'));
-                $this->authorize('update', $modpack);
-                $new_version = Request::input('latest');
-                $modpack->latest = $new_version;
-                $modpack->save();
+                    Cache::forget('modpack:'.$modpack->slug);
 
-                Cache::forget('modpack:'.$modpack->slug);
+                    return response()->json([
+                        'success' => 'Updated '.$modpack->name."'s recommended build to ".$new_version,
+                        'version' => $new_version,
+                    ]);
+                case 'latest': // Set latest build
+                    $modpack = Modpack::findOrFail(Request::input('modpack'));
+                    $this->authorize('update', $modpack);
+                    $new_version = Request::input('latest');
+                    $modpack->latest = $new_version;
+                    $modpack->save();
 
-                return response()->json([
-                    'success' => 'Updated '.$modpack->name."'s latest build to ".$new_version,
-                    'version' => $new_version,
-                ]);
-            case 'published': // Set build published status
-                $build = Build::with('modpack')->findOrFail(Request::input('build'));
-                $this->authorize('update', [Build::class, $build->modpack]);
+                    Cache::forget('modpack:'.$modpack->slug);
 
-                $build->is_published = \request()->boolean('published');
-                $build->save();
+                    return response()->json([
+                        'success' => 'Updated '.$modpack->name."'s latest build to ".$new_version,
+                        'version' => $new_version,
+                    ]);
+                case 'published': // Set build published status
+                    $build = Build::with('modpack')->findOrFail(Request::input('build'));
+                    $this->authorize('update', [Build::class, $build->modpack]);
 
-                Cache::forget('modpack:'.$build->modpack->slug);
-                Cache::forget('modpack:'.$build->modpack->slug.':build:'.$build->version);
+                    $published = Validator::make(Request::all(), [
+                        'published' => ['required', 'boolean'],
+                    ])->validate();
+                    $build = $this->mutations->update($build, ['is_published' => $published['published']]);
 
-                $state = $build->is_published ? 'published' : 'unpublished';
+                    $state = $build->is_published ? 'published' : 'unpublished';
 
-                return response()->json([
-                    'success' => 'Build '.$build->version.' is now '.$state,
-                ]);
-            case 'private':
-                $build = Build::with('modpack')->findOrFail(Request::input('build'));
-                $this->authorize('update', [Build::class, $build->modpack]);
+                    return response()->json([
+                        'success' => 'Build '.$build->version.' is now '.$state,
+                    ]);
+                case 'private':
+                    $build = Build::with('modpack')->findOrFail(Request::input('build'));
+                    $this->authorize('update', [Build::class, $build->modpack]);
 
-                $build->private = \request()->boolean('private');
-                $build->save();
+                    $build->private = \request()->boolean('private');
+                    $build->save();
 
-                Cache::forget('modpack:'.$build->modpack->slug);
-                Cache::forget('modpack:'.$build->modpack->slug.':build:'.$build->version);
+                    Cache::forget('modpack:'.$build->modpack->slug);
+                    Cache::forget('modpack:'.$build->modpack->slug.':build:'.$build->version);
 
-                $state = $build->private ? 'private' : 'public';
+                    $state = $build->private ? 'private' : 'public';
 
-                return response()->json([
-                    'success' => 'Build '.$build->version.' is now '.$state,
-                ]);
-            case 'batch-version': // Batch change mod versions in a build
-                $build = Build::with('modpack')->findOrFail(Request::input('build_id'));
-                $this->authorize('update', [Build::class, $build->modpack]);
+                    return response()->json([
+                        'success' => 'Build '.$build->version.' is now '.$state,
+                    ]);
+                case 'batch-version': // Batch change mod versions in a build
+                    $build = Build::with('modpack')->findOrFail(Request::input('build_id'));
+                    $this->authorize('update', [Build::class, $build->modpack]);
 
-                $changes = Request::input('changes', []);
+                    $data = Validator::make(Request::all(), [
+                        'changes' => ['present', 'array'],
+                    ])->validate();
+                    $updated = $this->mutations->replace($build, $data['changes']);
 
-                if (! is_array($changes)) {
-                    return response()->json(['status' => 'error', 'reason' => 'Invalid changes format'], 422);
-                }
-
-                $validated = [];
-                foreach ($changes as $change) {
-                    if (! is_array($change)
-                        || ! isset($change['old_modversion_id'], $change['new_modversion_id'])
-                        || ! is_numeric($change['old_modversion_id'])
-                        || ! is_numeric($change['new_modversion_id'])) {
-                        return response()->json(['status' => 'error', 'reason' => 'Invalid change entry'], 422);
-                    }
-                    $validated[] = [
-                        'old' => (int) $change['old_modversion_id'],
-                        'new' => (int) $change['new_modversion_id'],
-                    ];
-                }
-
-                $updated = DB::transaction(function () use ($build, $validated): int {
-                    $count = 0;
-                    foreach ($validated as $change) {
-                        $affected = DB::table('build_modversion')
-                            ->where('build_id', '=', $build->id)
-                            ->where('modversion_id', '=', $change['old'])
-                            ->update(['modversion_id' => $change['new']]);
-                        $count += $affected;
-                    }
-
-                    return $count;
-                });
-
-                Cache::forget('modpack:'.$build->modpack->slug.':build:'.$build->version);
-
-                return response()->json([
-                    'status' => 'success',
-                    'updated' => $updated,
-                ]);
-            default:
-                abort(400);
+                    return response()->json([
+                        'status' => 'success',
+                        'updated' => $updated,
+                    ]);
+                default:
+                    abort(400);
+            }
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => 'failed',
+                'reason' => $e->validator->errors()->first(),
+                'message' => $e->validator->errors()->first(),
+            ], 422);
         }
     }
 }

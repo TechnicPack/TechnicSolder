@@ -403,8 +403,8 @@ final class ApiWriteTest extends TestCase
 
         $response = $this->deleteJson('api/mod/'.$name, [], $this->writeHeaders());
 
-        $response->assertOk();
-        $this->assertDatabaseMissing('mods', ['name' => $name]);
+        $response->assertStatus(409);
+        $this->assertDatabaseHas('mods', ['name' => $name]);
     }
 
     public function test_mod_notes_excluded_from_read_api(): void
@@ -430,7 +430,7 @@ final class ApiWriteTest extends TestCase
         $mod = Mod::first();
         $response = $this->postJson('api/mod/'.$mod->name.'/version', [
             'version' => '2.0.0',
-            'md5' => 'abc123def456',
+            'md5' => 'bdbc6c6cc48c7b037e4aef64b58258a3',
         ], $this->writeHeaders());
 
         $response->assertStatus(201);

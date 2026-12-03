@@ -10,7 +10,7 @@ Create a new mod.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `name` | string | Yes | Slug-style unique identifier (e.g. `buildcraft`). Must be unique. |
+| `name` | string | Yes | Slug-style identifier (e.g. `buildcraft`). Normalized to a slug before checking uniqueness. |
 | `pretty_name` | string | Yes | Human-readable display name (e.g. `BuildCraft`). |
 | `author` | string | No | Mod author name. |
 | `description` | string | No | Short description of the mod. |
@@ -76,7 +76,7 @@ All fields are optional. Only included fields are updated.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `name` | string | Slug-style identifier. Must be unique. |
+| `name` | string | Slug-style identifier. Normalized to a slug before checking uniqueness. |
 | `pretty_name` | string | Display name. |
 | `author` | string | Mod author name. |
 | `description` | string | Short description. |
@@ -166,8 +166,10 @@ curl -X DELETE https://solder.example.com/api/mod/buildcraft \
 }
 ```
 
+**Mod in use (409):** Deletion is rejected if any version belongs to a build. All versions and build associations remain unchanged.
+
 !!! warning
-    Deleting a mod also deletes **all of its versions** and detaches them from all builds. This action cannot be undone.
+    Deleting an unused mod deletes **all of its versions**. This action cannot be undone.
 
 ---
 
@@ -187,9 +189,9 @@ Create a new version for a mod.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `version` | string | Yes | Version string (e.g. `7.1.0`). Must be unique within the mod. |
-| `md5` | string | Yes | MD5 hash of the mod archive file. |
-| `filesize` | integer | No | File size in bytes. |
+| `version` | string | Yes | Path-safe version string (letters, digits, `.`, `_`, `+`, `-`; cannot start with `.`). Must be unique within the mod. |
+| `md5` | string | Yes | Exactly 32 hexadecimal characters: the MD5 hash of the mod archive. |
+| `filesize` | integer | No | Nonnegative file size in bytes, or null. |
 
 ### Example Request
 
@@ -199,7 +201,7 @@ curl -X POST https://solder.example.com/api/mod/buildcraft/version \
   -H "Content-Type: application/json" \
   -d '{
     "version": "7.1.0",
-    "md5": "d41d8cd98f00b204e9800998ecf8427e",
+    "md5": "0123456789abcdef0123456789abcdef",
     "filesize": 5242880
   }'
 ```
@@ -211,7 +213,7 @@ curl -X POST https://solder.example.com/api/mod/buildcraft/version \
   "id": 1,
   "mod_id": 1,
   "version": "7.1.0",
-  "md5": "d41d8cd98f00b204e9800998ecf8427e",
+  "md5": "0123456789abcdef0123456789abcdef",
   "filesize": 5242880,
   "created_at": "2026-03-31T12:00:00.000000Z",
   "updated_at": "2026-03-31T12:00:00.000000Z"

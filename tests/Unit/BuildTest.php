@@ -442,10 +442,9 @@ final class BuildTest extends TestCase
 
         $response = $this->post('/modpack/add-build/'.$modpack->id, $data);
 
-        $newBuild = Build::where('version', '1.1.0')->where('modpack_id', $modpack->id)->first();
-        $this->assertNotNull($newBuild);
+        $this->assertDatabaseMissing('builds', ['modpack_id' => $modpack->id, 'version' => '1.1.0']);
 
-        $response->assertRedirect('/modpack/build/'.$newBuild->id);
+        $response->assertRedirect('/modpack/add-build/'.$modpack->id);
         $response->assertSessionHasErrors();
     }
 
@@ -486,9 +485,8 @@ final class BuildTest extends TestCase
 
         $response = $this->post('/modpack/add-build/'.$targetModpack->id, $data);
 
-        $newBuild = Build::where('version', '1.0.0')->where('modpack_id', $targetModpack->id)->first();
-        $this->assertNotNull($newBuild);
-        $response->assertRedirect('/modpack/build/'.$newBuild->id);
+        $this->assertDatabaseMissing('builds', ['modpack_id' => $targetModpack->id, 'version' => '1.0.0']);
+        $response->assertRedirect('/modpack/add-build/'.$targetModpack->id);
         $response->assertSessionHasErrors();
     }
 }

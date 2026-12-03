@@ -64,6 +64,7 @@ class Build extends Model
         return $this->belongsTo(Modpack::class);
     }
 
+    /** @return BelongsToMany<Modversion, $this> */
     public function modversions(): BelongsToMany
     {
         return $this->belongsToMany(Modversion::class)->withTimestamps();

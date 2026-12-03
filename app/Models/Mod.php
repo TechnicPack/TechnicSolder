@@ -47,6 +47,7 @@ class Mod extends Model
         'notes',
     ];
 
+    /** @return HasMany<Modversion, $this> */
     public function versions(): HasMany
     {
         return $this->hasMany(Modversion::class)->chaperone();

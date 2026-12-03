@@ -178,6 +178,7 @@ final class ModTest extends TestCase
             'md5' => '0925fb5cca71b6e8dd81fac9b257c6d4',
             'filesize' => '8.89 KiB',
         ]);
+        $response->assertJsonStructure(['version_id']);
     }
 
     public function test_mod_version_add_post_invalid_md5_format(): void
@@ -410,13 +411,14 @@ final class ModTest extends TestCase
         $response->assertRedirect('/mod/list');
     }
 
-    public function test_mod_delete_post(): void
+    public function test_mod_delete_post_rejects_used_mod(): void
     {
-        $modpack = Mod::where('name', 'backtools')->firstOrFail();
+        $mod = Mod::where('name', 'testmod')->firstOrFail();
 
-        $response = $this->post('/mod/delete/'.$modpack->id);
-        $response->assertRedirect('/mod/list');
-        $response->assertSessionHas('success');
+        $response = $this->post('/mod/delete/'.$mod->id);
+        $response->assertRedirect('/mod/delete/'.$mod->id);
+        $response->assertSessionHasErrors();
+        $this->assertModelExists($mod);
     }
 
     public function test_mod_getversions(): void
