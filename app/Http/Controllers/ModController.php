@@ -421,7 +421,7 @@ class ModController extends Controller
             'link',
         ]);
 
-        $response['versions'] = $mod->versions->pluck('version');
+        $response['versions'] = $mod->versions->sortByDesc('version', SORT_NATURAL | SORT_FLAG_CASE)->pluck('version')->values();
 
         return response()->json($response);
     }

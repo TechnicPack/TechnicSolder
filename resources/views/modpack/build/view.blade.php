@@ -244,7 +244,7 @@ document.addEventListener('alpine:init', () => {
             'mod_name' => $v->mod->name,
             'pretty_name' => $v->mod->pretty_name ?: $v->mod->name,
             'modversion_id' => $v->pivot->modversion_id,
-            'versions' => $v->mod->versions->map(fn($ver) => ['id' => $ver->id, 'version' => $ver->version]),
+            'versions' => $v->mod->versions->sortByDesc('version', SORT_NATURAL | SORT_FLAG_CASE)->values()->map(fn($ver) => ['id' => $ver->id, 'version' => $ver->version]),
         ])).map(m => ({ ...m, selected_version_id: String(m.modversion_id), just_added: false, changing: false })),
 
         get filteredMods() {

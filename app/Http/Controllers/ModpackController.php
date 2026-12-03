@@ -705,7 +705,7 @@ class ModpackController extends Controller
                     Cache::forget('modpack:'.$build->modpack->slug);
                     Cache::forget('modpack:'.$build->modpack->slug.':build:'.$build->version);
 
-                    $allVersions = $mod->versions->map(fn (Modversion $v) => [
+                    $allVersions = $mod->versions->sortByDesc('version', SORT_NATURAL | SORT_FLAG_CASE)->values()->map(fn (Modversion $v) => [
                         'id' => $v->id,
                         'version' => $v->version,
                     ]);
