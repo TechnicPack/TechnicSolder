@@ -288,6 +288,7 @@ class ModpackController extends Controller
             ->with([
                 'modpack' => $modpack,
                 'minecraft' => $minecraft,
+                'defaultMinecraft' => $cloneableModpacks->firstWhere('id', $modpack->id)?->builds->first()?->minecraft,
                 'cloneableModpacks' => $cloneableModpacks,
             ]);
     }

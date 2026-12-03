@@ -6,6 +6,7 @@ use App\Models\Build;
 use App\Models\Modpack;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -35,6 +36,40 @@ final class BuildTest extends TestCase
         $response = $this->get('/modpack/add-build/1');
 
         $response->assertOk();
+    }
+
+    public function test_new_build_minecraft_selection(): void
+    {
+        Cache::put('minecraftversions', [
+            ['version' => '1.21'],
+            ['version' => '1.20.1'],
+            ['version' => '1.7.10'],
+        ]);
+        Build::find(1)->update(['minecraft' => '1.7.10']);
+        $newest = Build::find(1)->replicate();
+        $newest->version = '0.1';
+        $newest->minecraft = '1.20.1';
+        $newest->save();
+
+        $response = $this->get('/modpack/add-build/1')->assertOk();
+        $this->assertMatchesRegularExpression('/value="1\.20\.1"\s+selected/', $response->getContent());
+
+        $response = $this->withSession(['_old_input' => ['minecraft' => '1.7.10']])
+            ->get('/modpack/add-build/1')->assertOk();
+        $this->assertMatchesRegularExpression('/value="1\.7\.10"\s+selected/', $response->getContent());
+        $this->assertDoesNotMatchRegularExpression('/value="1\.20\.1"\s+selected/', $response->getContent());
+
+        $empty = Modpack::find(1)->replicate();
+        $empty->slug = 'empty-pack';
+        $empty->name = 'Empty Pack';
+        $empty->save();
+        $response = $this->withSession(['_old_input' => []])
+            ->get('/modpack/add-build/'.$empty->id)->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(0, $xpath->query('//select[@name="minecraft"]/option[@selected]')->length);
+        $this->assertSame('1.21', $xpath->query('//select[@name="minecraft"]/option')->item(0)->getAttribute('value'));
     }
 
     public function test_build_add_post(): void

@@ -37,7 +37,7 @@
                                     id="minecraft"
                                     class="ui-control">
                                 @foreach ($minecraft as $version)
-                                    <option value="{{ $version['version'] }}">{{ $version['version'] }}</option>
+                                    <option value="{{ $version['version'] }}" @selected(old('minecraft', $defaultMinecraft) === $version['version'])>{{ $version['version'] }}</option>
                                 @endforeach
                             </select>
                         </div>
