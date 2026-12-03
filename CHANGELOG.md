@@ -4,9 +4,18 @@ All notable changes to Technic Solder will be documented in this file.
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-03
+
 ### Changed
 
-- Frontend development and asset builds now require Node.js 26 LTS, with a pinned Node.js 26.13.0 slim Docker build image.
+- Frontend development and asset builds now require Node.js 26 LTS, with a pinned Node.js 26.13.1 slim Docker build image.
+- Updated PHP and frontend dependencies, including Laravel 13.44.1, Guzzle 8.6.0, Fontaine 1.1.0, and Vite 8.3.8.
+- Updated Composer, nginx, PostgreSQL, and Valkey container images. Rebuild and recreate containers to apply the updates; the PHP runtime remains on 8.5.
+- Added PHP 8.6 to the test matrix alongside PHP 8.4 and 8.5.
+
+### Fixed
+
+- Preserved remote checksum network and timeout diagnostics with Guzzle 8, and report incomplete response bodies as failures instead of returning a checksum.
 
 ## [1.5.2] - 2026-10-27
 
@@ -255,6 +264,7 @@ All notable changes to Technic Solder will be documented in this file.
 - Error message display for invalid 2FA recovery codes
 - Sidebar overflow when modpack list is long
 
+[1.5.3]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/TechnicPack/TechnicSolder/compare/v1.4.0...v1.5.0
