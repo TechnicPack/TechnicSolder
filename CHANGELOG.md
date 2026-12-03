@@ -4,6 +4,26 @@ All notable changes to Technic Solder will be documented in this file.
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-12-03
+
+### Changed
+
+- Renamed “Hide Modpack” to “Unlist modpack” and clarified that unlisted packs remain accessible by slug unless also private. The API field remains `hidden`.
+- Builds are checked for valid recorded package metadata before publication and when editing published builds. These checks do not contact external storage or guarantee archive availability.
+- Added database integrity constraints for mod versions, builds, and their assignments. **Before upgrading, back up the database and pause all writers.** Migration stops on duplicate or orphaned records without deleting or merging them; resolve reported conflicts before retrying. See the [updating guide](docs/guides/updating.md).
+- Production releases now deploy through GitHub Actions with tested dependency lockfiles, with daily dependency refreshes.
+
+### Fixed
+
+- Mod version choices now sort naturally, highest first.
+- Table page sizes and dashboard panel expansion states are remembered in browser storage.
+- New builds default to the newest existing build's Minecraft version while preserving selections after validation errors.
+- Mods can no longer be deleted while any of their versions are used by a build.
+- Single and batch mod-version replacements are atomic and reject missing versions, stale assignments, and replacements belonging to another mod.
+- Mod and version validation is consistent between the UI and API, and metadata edits invalidate affected build manifests.
+- Failed build cloning no longer leaves an empty build behind; published clones must pass publication validation.
+- Publication failures restore the checkbox state and show the validation error; blocked mod deletion displays its reason.
+
 ## [1.5.3] - 2026-12-03
 
 ### Changed
@@ -264,6 +284,7 @@ All notable changes to Technic Solder will be documented in this file.
 - Error message display for invalid 2FA recovery codes
 - Sidebar overflow when modpack list is long
 
+[1.5.4]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.3...v1.5.4
 [1.5.3]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.0...v1.5.1
