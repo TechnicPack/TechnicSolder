@@ -45,10 +45,10 @@
                         <label class="inline-flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" name="hidden" id="hidden" checked
                                    class="ui-checkbox dark:bg-gray-800">
-                            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Hide modpack</span>
+                            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Unlist modpack</span>
                         </label>
                         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            Hidden modpacks will not show up in the API response for the modpack list. However, anyone with the modpack's slug can access all of its information.
+                            Unlisted modpacks do not appear in the public API modpack list, and remain accessible by slug unless marked private.
                         </p>
                     </div>
                 </div>
