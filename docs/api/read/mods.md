@@ -109,7 +109,7 @@ curl https://solder.example.com/api/mod/rei-minimap/1.0.0
 }
 ```
 
-`builds` contains only published builds visible to the current request. Public and hidden modpacks are included without authentication. Private modpacks and private builds require access through a client UUID, API key, or bearer-token user; unpublished builds are always omitted.
+`builds` contains only published builds visible to the current request. Builds in non-private modpacks are included without authentication whether the modpack is listed or unlisted, unless the build itself is private. Private modpacks and private builds require access through a client UUID, API key, or bearer-token user; unpublished builds are always omitted.
 
 ### Error Responses
 

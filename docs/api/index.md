@@ -21,9 +21,10 @@ Public read endpoints accept optional query parameters for access control:
 | Parameter | Description |
 |-----------|-------------|
 | `cid` | Client UUID. Grants access to modpacks associated with this client. |
-| `k` | API Key. Grants full access to all modpacks, including private and hidden ones. |
+| `k` | API Key. Grants full access to all modpacks, including private and unlisted ones. |
 
-Without either parameter, only public modpacks are returned.
+Without authentication, modpack listings include only listed, non-private packs.
+Unlisted packs remain accessible by slug unless also marked private.
 
 ### Write API — Bearer Token
 

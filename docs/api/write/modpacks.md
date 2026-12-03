@@ -1,5 +1,9 @@
 # Modpacks
 
+The UI's **Unlist modpack** option corresponds to the API's `hidden` field.
+Unlisted modpacks are omitted from the public API listing but remain accessible
+by slug unless also marked private. Unlisting is not an access restriction.
+
 ## POST /api/modpack
 
 Create a new modpack.
@@ -13,7 +17,7 @@ Create a new modpack.
 | `name` | string | Yes | Display name. Must be unique. |
 | `slug` | string | Yes | URL-friendly identifier. Must be unique; only letters, numbers, dashes, and underscores. |
 | `url` | string | No | Website URL for this modpack. Must be a valid URL or null. |
-| `hidden` | boolean | No | Hide the modpack from the public API listing. Defaults to `true` if not provided. |
+| `hidden` | boolean | No | Unlist the modpack from the public API listing. Slug access remains available unless also private. Defaults to `true` if not provided. |
 | `private` | boolean | No | Restrict access to authorized clients only. Defaults to `false`. |
 | `order` | integer | No | Legacy stored field; does not affect API ordering. |
 
@@ -92,7 +96,7 @@ All fields are optional. Only included fields are updated.
 | `name` | string | Display name. Must be unique. |
 | `slug` | string | URL-friendly identifier. Must be unique; only letters, numbers, dashes, and underscores. |
 | `url` | string | Website URL. Must be a valid URL or null. |
-| `hidden` | boolean | Hide from public listing. |
+| `hidden` | boolean | Unlist from the public API listing. Slug access remains available unless also private. |
 | `private` | boolean | Restrict to authorized clients. |
 | `order` | integer | Legacy stored field; does not affect API ordering. |
 | `recommended` | string | Recommended build version string. |

@@ -6,12 +6,12 @@ Modpack listings (including `include=full`) are emitted in ascending modpack ID 
 
 List all modpacks. The modpacks returned depend on the authentication provided:
 
-- **No auth** -- public modpacks only.
+- **No auth** -- listed, non-private modpacks only.
 - **`cid` parameter** -- public modpacks plus any modpacks associated with the client.
-- **`k` parameter** -- all modpacks, including private and hidden.
+- **`k` parameter** -- all modpacks, including private and unlisted.
 - **Bearer token** -- modpacks the token's user has access to (users with `solder_full` see all modpacks).
 
-"Hidden" modpacks are unlisted here but remain reachable via `GET /api/modpack/{slug}`. "Private" modpacks are excluded from both endpoints and require explicit access.
+**Unlist modpack** in the UI sets the API's `hidden` field. Unlisted modpacks are omitted from the public listing but remain reachable via `GET /api/modpack/{slug}` unless also marked private. Private modpacks require authentication that grants access for both listing and slug lookup.
 
 ### Query Parameters
 
@@ -74,11 +74,11 @@ When `include=full` is set, each modpack value becomes a full object:
 
 ## GET /api/modpack/{slug}
 
-Show a single modpack by its slug. Hidden modpacks are omitted from `GET /api/modpack` but remain fetchable by slug without authentication; this is how the Technic Launcher accesses a pack whose slug it already knows. Private modpacks return 404 without authentication that grants access.
+Show a single modpack by its slug. Unlisted modpacks are omitted from the public `GET /api/modpack` listing but remain fetchable by slug without authentication unless also marked private; this is how the Technic Launcher accesses a pack whose slug it already knows. Private modpacks return 404 without authentication that grants access.
 
 Authentication determines access:
 
-- **No auth** -- public or hidden modpacks (private modpacks return 404).
+- **No auth** -- non-private modpacks, whether listed or unlisted (private modpacks return 404).
 - **`cid` parameter** -- also grants access to private modpacks associated with the client.
 - **`k` parameter** -- any modpack.
 - **Bearer token** -- modpacks the token's user has access to (users with `solder_full` see any modpack).
