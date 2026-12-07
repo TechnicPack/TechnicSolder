@@ -19,8 +19,8 @@ on:
         description: Existing release tag (required for deploy, ignored for refresh)
         required: false
         type: string
-      cooldown_exception:
-        description: Exact package:version to exempt from cooldown for this refresh only
+      cooldown_exceptions:
+        description: Comma-separated exact package:version fixes for this refresh only
         required: false
         type: string
 
@@ -90,17 +90,19 @@ jobs:
         working-directory: source
         env:
           RELEASE_TAG: ${{ steps.target.outputs.operation == 'deploy' && (inputs.tag || github.ref_name) || '' }}
-          COOLDOWN_EXCEPTION: ${{ inputs.cooldown_exception }}
+          COOLDOWN_EXCEPTIONS: ${{ inputs.cooldown_exceptions }}
           OPERATION: ${{ steps.target.outputs.operation }}
         run: |
           cp .env.testing .env
           composer config --global policy.cooldown.period '7 days'
           constraints=()
-          if [[ -n "$COOLDOWN_EXCEPTION" ]]; then
-            [[ "$OPERATION" == refresh && "$COOLDOWN_EXCEPTION" =~ ^([a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*):([0-9]+\.[0-9]+\.[0-9]+)$ ]]
-            rule=$(jq -cn --arg pkg "${BASH_REMATCH[1]}" --arg version "${BASH_REMATCH[2]}" '{($pkg): {constraint: $version}}')
-            composer config --global --json policy.cooldown.ignore "$rule"
-            constraints=(--with "$COOLDOWN_EXCEPTION")
+          if [[ -n "$COOLDOWN_EXCEPTIONS" ]]; then
+            spec='[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*:[0-9]+\.[0-9]+\.[0-9]+'
+            [[ "$OPERATION" == refresh && "$COOLDOWN_EXCEPTIONS" =~ ^${spec}(,${spec})*$ ]]
+            IFS=, read -ra fixes <<< "$COOLDOWN_EXCEPTIONS"
+            for fix in "${fixes[@]}"; do constraints+=(--with "$fix"); done
+            rules=$(jq -cn --args '$ARGS.positional | map(split(":") | {(.[0]): {constraint: .[1]}}) | add' "${fixes[@]}")
+            composer config --global --json policy.cooldown.ignore "$rules"
           fi
           composer validate --strict
           composer update "${constraints[@]}" --prefer-dist --no-interaction --no-progress
