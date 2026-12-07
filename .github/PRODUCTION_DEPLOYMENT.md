@@ -28,10 +28,10 @@ frontend assets, or run application migrations. If production changed while CI
 was testing, the refresh fails rather than touching a different release. An
 unchanged lockfile skips installation and maintenance mode.
 
-For an urgent security fix, dispatch `refresh` with `cooldown_exception` set
-to one exact `vendor/package:X.Y.Z`. Only that version bypasses the cooldown,
-only for that run. Advisory blocking and the test suite still apply. Scheduled
-refreshes resume the normal policy and may fail until the fix ages in.
+For urgent security fixes, dispatch `refresh` with `cooldown_exceptions` set
+to a comma-separated list of exact `vendor/package:X.Y.Z` versions (no spaces).
+Only those versions bypass the cooldown, only for that run. Advisory blocking
+and tests still apply. Scheduled refreshes may fail until all fixes age in.
 
 Release deployments and refreshes share a concurrency group and a server-side
 lock. Neither cancels an active production operation.
