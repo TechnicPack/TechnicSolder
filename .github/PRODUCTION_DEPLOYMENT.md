@@ -28,8 +28,19 @@ frontend assets, or run application migrations. If production changed while CI
 was testing, the refresh fails rather than touching a different release. An
 unchanged lockfile skips installation and maintenance mode.
 
+For an urgent security fix, dispatch `refresh` with `cooldown_exception` set
+to one exact `vendor/package:X.Y.Z`. Only that version bypasses the cooldown,
+only for that run. Advisory blocking and the test suite still apply. Scheduled
+refreshes resume the normal policy and may fail until the fix ages in.
+
 Release deployments and refreshes share a concurrency group and a server-side
 lock. Neither cancels an active production operation.
+
+After the origin health check passes, production atomically saves the installed
+lockfile as `.git/github-deployed-composer.lock`. The workflow audits that
+snapshot with `composer audit --locked --no-dev`, even when a later refresh
+cannot resolve dependencies. An absent snapshot fails the audit rather than
+substituting an unverified lockfile. See the `audit` job for package advisories.
 
 ## Environment configuration
 
@@ -70,6 +81,7 @@ version through SSH. This avoids CDN browser challenges without weakening WAF
 rules. A failed readiness check reports failure; it does not undo the release or
 replace monitoring of the public endpoint.
 
-Discord titles are `Deployment succeeded` and `Deployment failed`. Email uses
-GitHub Actions notifications: enable email for failed workflow runs in GitHub
+Discord distinguishes a failed deployment from a successful deployment with a
+failed production dependency audit. Email uses GitHub Actions notifications:
+enable email for failed workflow runs in GitHub
 notification settings. No SMTP credential is required.

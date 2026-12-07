@@ -2,7 +2,7 @@
 set -euo pipefail
 
 mode=${1:-}
-[[ "$mode" == inspect || "$mode" == deploy || "$mode" == refresh ]]
+[[ "$mode" == inspect || "$mode" == deployed-lock || "$mode" == deploy || "$mode" == refresh ]]
 [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
 [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
 [[ "$DEPLOY_PORT" =~ ^[0-9]{1,5}$ ]]
@@ -27,8 +27,8 @@ printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
 printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
 chmod 600 "$ssh_dir/key" "$ssh_dir/known_hosts"
 
-if [[ "$mode" == inspect ]]; then
-    arguments=(inspect "$DEPLOY_PATH")
+if [[ "$mode" == inspect || "$mode" == deployed-lock ]]; then
+    arguments=("$mode" "$DEPLOY_PATH")
 else
     candidate=$(ssh "${ssh_options[@]}" "$target" 'mktemp -d /tmp/technic-solder.XXXXXXXXXX' 2> "$ssh_dir/error.log")
     [[ "$candidate" =~ ^/tmp/technic-solder\.[a-zA-Z0-9]+$ ]]
@@ -42,7 +42,7 @@ if ! {
     printf ' %q' "${arguments[@]}"
     printf '\n'
     cat "$script_dir/deploy-production.sh"
-} | ssh "${ssh_options[@]}" "$target" bash > "$ssh_dir/result.log" 2>&1; then
+} | ssh "${ssh_options[@]}" "$target" bash > "$ssh_dir/result.log" 2> "$ssh_dir/error.log"; then
     echo 'Remote operation failed. Inspect the private server deployment log before restoring service.' >&2
     exit 1
 fi
@@ -50,4 +50,6 @@ if [[ "$mode" == inspect ]]; then
     commit=$(cat "$ssh_dir/result.log")
     [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
     printf '%s\n' "$commit"
+elif [[ "$mode" == deployed-lock ]]; then
+    cat "$ssh_dir/result.log"
 fi
