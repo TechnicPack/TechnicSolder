@@ -10,6 +10,11 @@ if [[ "$mode" == inspect ]]; then
     git rev-parse HEAD
     exit 0
 fi
+if [[ "$mode" == deployed-lock ]]; then
+    [[ $# == 2 ]]
+    cat -- "$2/.git/github-deployed-composer.lock"
+    exit 0
+fi
 
 # All target metadata is supplied over SSH, never stored in the repository.
 if [[ $# != 7 || ! $2 =~ ^[0-9a-f]{40}$ || ! -f $3 || ! -d $4 ]]; then
@@ -80,6 +85,8 @@ for _ in 1 2 3 4 5; do
     # shellcheck disable=SC2016
     if curl --noproxy '*' --fail --silent --max-time 10 --header "Host: $health_host" "$health_url" |
         php -r '$response = json_decode(stream_get_contents(STDIN), true); exit(is_array($response) && ($response["api"] ?? null) === "TechnicSolder" && ($response["version"] ?? null) === getenv("RELEASE_VERSION") ? 0 : 1);'; then
+        install -m 600 composer.lock .git/github-deployed-composer.lock.new
+        mv -f .git/github-deployed-composer.lock{.new,}
         exit 0
     fi
     sleep 2

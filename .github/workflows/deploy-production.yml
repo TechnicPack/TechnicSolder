@@ -19,6 +19,10 @@ on:
         description: Existing release tag (required for deploy, ignored for refresh)
         required: false
         type: string
+      cooldown_exception:
+        description: Exact package:version to exempt from cooldown for this refresh only
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -86,11 +90,20 @@ jobs:
         working-directory: source
         env:
           RELEASE_TAG: ${{ steps.target.outputs.operation == 'deploy' && (inputs.tag || github.ref_name) || '' }}
+          COOLDOWN_EXCEPTION: ${{ inputs.cooldown_exception }}
+          OPERATION: ${{ steps.target.outputs.operation }}
         run: |
           cp .env.testing .env
           composer config --global policy.cooldown.period '7 days'
+          constraints=()
+          if [[ -n "$COOLDOWN_EXCEPTION" ]]; then
+            [[ "$OPERATION" == refresh && "$COOLDOWN_EXCEPTION" =~ ^([a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*):([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+            rule=$(jq -cn --arg pkg "${BASH_REMATCH[1]}" --arg version "${BASH_REMATCH[2]}" '{($pkg): {constraint: $version}}')
+            composer config --global --json policy.cooldown.ignore "$rule"
+            constraints=(--with "$COOLDOWN_EXCEPTION")
+          fi
           composer validate --strict
-          composer update --prefer-dist --no-interaction --no-progress
+          composer update "${constraints[@]}" --prefer-dist --no-interaction --no-progress
           php artisan test
           version=$(php <<'PHP'
           <?php
@@ -144,8 +157,37 @@ jobs:
           OPERATION: ${{ needs.test.outputs.operation }}
         run: .github/scripts/production-ssh.sh "$OPERATION"
 
+  audit:
+    needs: deploy
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+      - name: Audit last healthy production lock
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          dir=$(mktemp -d)
+          .github/scripts/production-ssh.sh deployed-lock > "$dir/composer.lock"
+          printf '{}\n' > "$dir/composer.json"
+          composer --working-dir="$dir" --no-plugins --no-scripts audit --locked --no-dev
+
   notify:
-    needs: [test, deploy]
+    needs: [test, deploy, audit]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -157,6 +199,7 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           TEST_RESULT: ${{ needs.test.result }}
           DEPLOY_RESULT: ${{ needs.deploy.result }}
+          AUDIT_RESULT: ${{ needs.audit.result }}
           RELEASE_VERSION: ${{ needs.test.outputs.version }}
         run: |
           python3 - <<'PY'
@@ -169,13 +212,16 @@ jobs:
               'content': f"{os.environ['GITHUB_REPOSITORY']} deployment #{os.environ['GITHUB_RUN_NUMBER']} by {os.environ['GITHUB_ACTOR']}",
               'allowed_mentions': {'parse': []},
               'embeds': [{
-                  'title': 'Deployment succeeded' if success else 'Deployment failed',
                   'url': f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
-                  'color': 3581518 if success else 16711680,
+                  'title': ('Deployment failed' if not success else
+                            'Production dependency audit failed' if os.environ['AUDIT_RESULT'] != 'success' else
+                            'Deployment succeeded'),
+                  'color': 3581518 if success and os.environ['AUDIT_RESULT'] == 'success' else 16711680,
                   'fields': [
                       {'name': 'Version', 'value': os.environ['RELEASE_VERSION'] or 'Unresolved'},
                       {'name': 'Tests', 'value': os.environ['TEST_RESULT']},
                       {'name': 'Deployment', 'value': os.environ['DEPLOY_RESULT']},
+                      {'name': 'Production dependency audit', 'value': os.environ['AUDIT_RESULT']},
                   ],
               }],
           }
