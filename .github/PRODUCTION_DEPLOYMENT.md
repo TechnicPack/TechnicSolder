@@ -30,8 +30,10 @@ unchanged lockfile skips installation and maintenance mode.
 
 For urgent security fixes, dispatch `refresh` with `cooldown_exceptions` set
 to a comma-separated list of exact `vendor/package:X.Y.Z` versions (no spaces).
-Only those versions bypass the cooldown, only for that run. Advisory blocking
-and tests still apply. Scheduled refreshes may fail until all fixes age in.
+Those exact versions bypass the cooldown for that run. Subsequent refreshes
+allow versions from the last healthy lock to remain eligible without pinning
+them. Other new versions must still age seven days unless explicitly approved.
+Security advisories still block a version even if it is already deployed.
 
 Release deployments and refreshes share a concurrency group and a server-side
 lock. Neither cancels an active production operation.
