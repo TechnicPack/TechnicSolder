@@ -59,6 +59,7 @@ jobs:
         run: |
           if [[ "$OPERATION" == refresh ]]; then
             ref=$(.github/scripts/production-ssh.sh inspect)
+            .github/scripts/production-ssh.sh deployed-lock > "$RUNNER_TEMP/deployed-composer.lock"
           else
             [[ "$OPERATION" == deploy && "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
             ref="refs/tags/$RELEASE_TAG"
@@ -96,12 +97,18 @@ jobs:
           cp .env.testing .env
           composer config --global policy.cooldown.period '7 days'
           constraints=()
+          if [[ "$OPERATION" == refresh ]]; then
+            # A full update reapplies cooldown even to versions already deployed.
+            rules=$(jq -ce 'INDEX(.packages[], .["packages-dev"][]; .name) | map_values({constraint: ("=" + .version)})' "$RUNNER_TEMP/deployed-composer.lock")
+          fi
           if [[ -n "$COOLDOWN_EXCEPTIONS" ]]; then
             spec='[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*:[0-9]+\.[0-9]+\.[0-9]+'
             [[ "$OPERATION" == refresh && "$COOLDOWN_EXCEPTIONS" =~ ^${spec}(,${spec})*$ ]]
             IFS=, read -ra fixes <<< "$COOLDOWN_EXCEPTIONS"
             for fix in "${fixes[@]}"; do constraints+=(--with "$fix"); done
-            rules=$(jq -cn --args '$ARGS.positional | map(split(":") | {(.[0]): {constraint: .[1]}}) | add' "${fixes[@]}")
+            rules=$(jq -cn --argjson deployed "$rules" --args '$deployed + ($ARGS.positional | map(split(":") | {(.[0]): {constraint: .[1]}}) | add)' "${fixes[@]}")
+          fi
+          if [[ "$OPERATION" == refresh ]]; then
             composer config --global --json policy.cooldown.ignore "$rules"
           fi
           composer validate --strict
