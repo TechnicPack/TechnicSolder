@@ -98,18 +98,26 @@ jobs:
           composer config --global policy.cooldown.period '7 days'
           constraints=()
           if [[ "$OPERATION" == refresh ]]; then
+            fixes=()
+            if [[ -n "$COOLDOWN_EXCEPTIONS" ]]; then
+              spec='[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*:[0-9]+\.[0-9]+\.[0-9]+'
+              [[ "$COOLDOWN_EXCEPTIONS" =~ ^${spec}(,${spec})*$ ]]
+              IFS=, read -ra fixes <<< "$COOLDOWN_EXCEPTIONS"
+              for fix in "${fixes[@]}"; do constraints+=(--with "$fix"); done
+            fi
             # A full update reapplies cooldown even to versions already deployed.
-            rules=$(jq -ce 'INDEX(.packages[], .["packages-dev"][]; .name) | map_values({constraint: ("=" + .version)})' "$RUNNER_TEMP/deployed-composer.lock")
-          fi
-          if [[ -n "$COOLDOWN_EXCEPTIONS" ]]; then
-            spec='[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*:[0-9]+\.[0-9]+\.[0-9]+'
-            [[ "$OPERATION" == refresh && "$COOLDOWN_EXCEPTIONS" =~ ^${spec}(,${spec})*$ ]]
-            IFS=, read -ra fixes <<< "$COOLDOWN_EXCEPTIONS"
-            for fix in "${fixes[@]}"; do constraints+=(--with "$fix"); done
-            rules=$(jq -cn --argjson deployed "$rules" --args '$deployed + ($ARGS.positional | map(split(":") | {(.[0]): {constraint: .[1]}}) | add)' "${fixes[@]}")
-          fi
-          if [[ "$OPERATION" == refresh ]]; then
+            rules=$(
+              exec < "$RUNNER_TEMP/deployed-composer.lock" || exit 2
+              jq -ce --args '
+                (INDEX(.packages[], .["packages-dev"][]; .name)
+                  | map_values({constraint: ("=" + .version)}))
+                + (reduce $ARGS.positional[] as $fix ({};
+                    ($fix | split(":")) as [$name, $version] | .[$name] = {constraint: $version}))
+              ' "${fixes[@]}"
+            )
             composer config --global --json policy.cooldown.ignore "$rules"
+          else
+            [[ -z "$COOLDOWN_EXCEPTIONS" ]]
           fi
           composer validate --strict
           composer update "${constraints[@]}" --prefer-dist --no-interaction --no-progress
