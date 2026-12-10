@@ -21,19 +21,24 @@ workflow refreshes Composer dependencies for the **currently deployed commit**.
 It can also be started manually with operation `refresh`; no tag is required.
 GitHub scheduled jobs can be delayed by runner availability.
 
-The workflow reads the deployed commit over SSH, checks it out in CI, resolves
-and tests dependencies with the same seven-day cooldown, then installs that
-lockfile and optimizes production. It does not advance application code, rebuild
-frontend assets, or run application migrations. If production changed while CI
-was testing, the refresh fails rather than touching a different release. An
-unchanged lockfile skips installation and maintenance mode.
+The workflow reads the deployed commit and its last healthy lock over SSH,
+then checks out that commit in CI. It audits runtime dependencies in the lock
+before choosing how to refresh them. It installs and tests the audited candidate
+in CI before passing the exact lock to production. The refresh does not advance
+application code, rebuild frontend assets, or run application migrations. If
+production changed while CI was testing, the refresh fails rather than touching
+a different release. An unchanged lockfile skips installation and maintenance mode.
 
-For urgent security fixes, dispatch `refresh` with `cooldown_exceptions` set
-to a comma-separated list of exact `vendor/package:X.Y.Z` versions (no spaces).
-Those exact versions bypass the cooldown for that run. Subsequent refreshes
-allow versions from the last healthy lock to remain eligible without pinning
-them. Other new versions must still age seven days unless explicitly approved.
-Security advisories still block a version even if it is already deployed.
+When the deployed audit passes, the routine update keeps the seven-day cooldown
+for new versions. Versions already in the deployed lock remain eligible, so a
+recent security fix need not be downgraded or pinned.
+
+When the audit identifies vulnerable runtime packages, Composer starts from the
+deployed lock and updates those packages, changing their dependencies only as
+needed. This targeted repair can install versions less than seven days old;
+advisory blocking stays enabled. There is no full-update fallback or manual
+exception list. If the repair cannot resolve, the candidate fails its audit,
+or tests fail, nothing is deployed. The logs show the deployed advisories.
 
 Release deployments and refreshes share a concurrency group and a server-side
 lock. Neither cancels an active production operation.

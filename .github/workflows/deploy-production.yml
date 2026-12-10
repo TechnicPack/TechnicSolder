@@ -19,10 +19,6 @@ on:
         description: Existing release tag (required for deploy, ignored for refresh)
         required: false
         type: string
-      cooldown_exceptions:
-        description: Comma-separated exact package:version fixes for this refresh only
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -91,36 +87,12 @@ jobs:
         working-directory: source
         env:
           RELEASE_TAG: ${{ steps.target.outputs.operation == 'deploy' && (inputs.tag || github.ref_name) || '' }}
-          COOLDOWN_EXCEPTIONS: ${{ inputs.cooldown_exceptions }}
           OPERATION: ${{ steps.target.outputs.operation }}
         run: |
           cp .env.testing .env
-          composer config --global policy.cooldown.period '7 days'
-          constraints=()
-          if [[ "$OPERATION" == refresh ]]; then
-            fixes=()
-            if [[ -n "$COOLDOWN_EXCEPTIONS" ]]; then
-              spec='[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*:[0-9]+\.[0-9]+\.[0-9]+'
-              [[ "$COOLDOWN_EXCEPTIONS" =~ ^${spec}(,${spec})*$ ]]
-              IFS=, read -ra fixes <<< "$COOLDOWN_EXCEPTIONS"
-              for fix in "${fixes[@]}"; do constraints+=(--with "$fix"); done
-            fi
-            # A full update reapplies cooldown even to versions already deployed.
-            rules=$(
-              exec < "$RUNNER_TEMP/deployed-composer.lock" || exit 2
-              jq -ce --args '
-                (INDEX(.packages[], .["packages-dev"][]; .name)
-                  | map_values({constraint: ("=" + .version)}))
-                + (reduce $ARGS.positional[] as $fix ({};
-                    ($fix | split(":")) as [$name, $version] | .[$name] = {constraint: $version}))
-              ' "${fixes[@]}"
-            )
-            composer config --global --json policy.cooldown.ignore "$rules"
-          else
-            [[ -z "$COOLDOWN_EXCEPTIONS" ]]
-          fi
-          composer validate --strict
-          composer update "${constraints[@]}" --prefer-dist --no-interaction --no-progress
+          ../.github/scripts/resolve-production-lock.sh "$OPERATION"
+          composer install --prefer-dist --no-interaction --no-progress
+          composer run-script post-update-cmd
           php artisan test
           version=$(php <<'PHP'
           <?php
