@@ -4,6 +4,13 @@ All notable changes to Technic Solder will be documented in this file.
 
 ## [Unreleased]
 
+## [1.5.5] - 2026-12-11
+
+### Changed
+
+- Updated Laravel, Guzzle, Alpine.js and Vite, and refreshed the development container images.
+- Production releases and daily dependency refreshes now run in private Woodpecker CI.
+
 ## [1.5.4] - 2026-12-03
 
 ### Changed
@@ -284,6 +291,7 @@ All notable changes to Technic Solder will be documented in this file.
 - Error message display for invalid 2FA recovery codes
 - Sidebar overflow when modpack list is long
 
+[1.5.5]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.4...v1.5.5
 [1.5.4]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.3...v1.5.4
 [1.5.3]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.1...v1.5.2
