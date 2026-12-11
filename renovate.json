@@ -11,7 +11,7 @@
   ],
   "configMigration": true,
   "rangeStrategy": "bump",
-  "minimumReleaseAge": "7 days",
+  "minimumReleaseAge": "3 days",
   "packageRules": [
     {
       "matchManagers": ["composer"],

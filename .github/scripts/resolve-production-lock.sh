@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Run in the release checkout. Only a refresh has a deployed lock to repair.
 update=(--no-install --no-scripts --no-interaction --no-progress)
-export COMPOSER_POLICY_COOLDOWN_PERIOD='7 days'
+export COMPOSER_POLICY_COOLDOWN_PERIOD='3 days'
 allow_deployed_versions() {
     local rules
     rules=$(jq -ce 'INDEX(.packages[], .["packages-dev"][]; .name) | map_values({constraint: ("=" + .version)})' "$RUNNER_TEMP/deployed-composer.lock")
