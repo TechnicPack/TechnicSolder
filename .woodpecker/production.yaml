@@ -17,7 +17,7 @@ variables:
   - &runtime
     # Preloaded on the agent: docker build --target ci -f docker/Dockerfile .
     # The tag is the SHA-256 of docker/Dockerfile. Never fall back to Docker Hub.
-    image: localhost/technicsolder-ci:dcd087cce101fdaf2d8273c8f03fb5da4bb706ca582ced337fa16dec67827643
+    image: localhost/technicsolder-ci:96fc65810ec4350d264a9f7c5b49ce34d2811d2e57948f2ddef7116fe01e7853
     pull: false
   - &ssh
     DEPLOY_HOST: {from_secret: DEPLOY_HOST}
@@ -33,10 +33,6 @@ steps:
     commands: bash .woodpecker/production.sh route
   - name: inspect
     <<: *runtime
-    when:
-      - event: cron
-      - event: manual
-        evaluate: 'OPERATION == "refresh"'
     environment: *ssh
     commands: bash .woodpecker/production.sh inspect
   - name: test

@@ -41,10 +41,12 @@ case "$1" in
         printf 'Selected %s for %s%s\n' "$operation" "$CI_PIPELINE_EVENT" "${tag:+ ($tag)}"
         ;;
     inspect)
-        [[ $(<"$RUNNER_TEMP/operation") == refresh ]]
-        "$ssh_script" inspect > "$RUNNER_TEMP/deployed-commit"
+        if [[ $(<"$RUNNER_TEMP/operation") == refresh ]]; then
+            "$ssh_script" inspect > "$RUNNER_TEMP/deployed-commit"
+            printf 'Retrieved deployed commit %s.\n' "$(<"$RUNNER_TEMP/deployed-commit")"
+        fi
         "$ssh_script" deployed-lock > "$RUNNER_TEMP/deployed-composer.lock"
-        printf 'Retrieved deployed commit %s and its last healthy lock.\n' "$(<"$RUNNER_TEMP/deployed-commit")"
+        echo 'Retrieved last healthy production lock.'
         ;;
     test)
         echo failure > "$RUNNER_TEMP/test.result"
