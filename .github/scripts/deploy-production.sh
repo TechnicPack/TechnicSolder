@@ -42,10 +42,9 @@ if [[ "$mode" == refresh && $(git rev-parse HEAD) != "$commit" ]]; then
     exit 1
 fi
 
-# Production command output may contain server details. Keep it on the server,
-# not in public Actions logs; the SSH caller reports only success or failure.
+# Stream command output to private CI and retain a server-side recovery copy.
 install -m 600 /dev/null .git/github-deploy.log
-exec >> .git/github-deploy.log 2>&1
+exec > >(tee -a .git/github-deploy.log) 2>&1
 php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 5 ? 0 : 1);'
 [[ $(node --version) == v26.* ]]
 composer --version >/dev/null
@@ -59,6 +58,7 @@ git merge-base --is-ancestor "$commit" FETCH_HEAD
 # Resolve dependencies in CI, never independently on the production server.
 # Once maintenance starts, a failed deployment deliberately stays offline:
 # restoring code alone cannot safely undo a database migration.
+printf 'Applying tested %s for commit %s\n' "$mode" "$commit"
 if [[ "$mode" == deploy ]] || ! cmp -s "$lockfile" composer.lock; then
     php artisan down --retry=60
     trap 'echo "Deployment failed; maintenance mode is retained. Inspect the failure before restoring service." >&2' ERR
@@ -76,6 +76,8 @@ if [[ "$mode" == deploy ]] || ! cmp -s "$lockfile" composer.lock; then
     php artisan optimize
     php artisan up
     trap - ERR
+else
+    echo 'Dependency lock unchanged; skipping installation.'
 fi
 
 # Probe the actual nginx/PHP origin through SSH. Public CDN challenges are not
@@ -87,6 +89,7 @@ for _ in 1 2 3 4 5; do
         php -r '$response = json_decode(stream_get_contents(STDIN), true); exit(is_array($response) && ($response["api"] ?? null) === "TechnicSolder" && ($response["version"] ?? null) === getenv("RELEASE_VERSION") ? 0 : 1);'; then
         install -m 600 composer.lock .git/github-deployed-composer.lock.new
         mv -f .git/github-deployed-composer.lock{.new,}
+        echo 'Origin health passed; installed lock saved.'
         exit 0
     fi
     sleep 2

@@ -37,12 +37,16 @@ else
     arguments=("$mode" "$RELEASE_COMMIT" "$remote_tmp/composer.lock" "$DEPLOY_PATH" "$RELEASE_VERSION" "$HEALTH_URL" "$HEALTH_HOST")
 fi
 
+output="$ssh_dir/result.log"
+if [[ "$mode" == deploy || "$mode" == refresh ]]; then
+    output=/dev/stdout
+fi
 if ! {
     printf 'set --'
     printf ' %q' "${arguments[@]}"
     printf '\n'
     cat "$script_dir/deploy-production.sh"
-} | ssh "${ssh_options[@]}" "$target" bash > "$ssh_dir/result.log" 2> "$ssh_dir/error.log"; then
+} | ssh "${ssh_options[@]}" "$target" bash > "$output" 2> "$ssh_dir/error.log"; then
     echo 'Remote operation failed. Inspect the private server deployment log before restoring service.' >&2
     exit 1
 fi

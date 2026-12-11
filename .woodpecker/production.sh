@@ -38,11 +38,13 @@ case "$1" in
         mkdir -m 755 "$RUNNER_TEMP"
         printf '%s\n' "$tag" > "$RUNNER_TEMP/tag"
         printf '%s\n' "$operation" > "$RUNNER_TEMP/operation"
+        printf 'Selected %s for %s%s\n' "$operation" "$CI_PIPELINE_EVENT" "${tag:+ ($tag)}"
         ;;
     inspect)
         [[ $(<"$RUNNER_TEMP/operation") == refresh ]]
         "$ssh_script" inspect > "$RUNNER_TEMP/deployed-commit"
         "$ssh_script" deployed-lock > "$RUNNER_TEMP/deployed-composer.lock"
+        printf 'Retrieved deployed commit %s and its last healthy lock.\n' "$(<"$RUNNER_TEMP/deployed-commit")"
         ;;
     test)
         echo failure > "$RUNNER_TEMP/test.result"
