@@ -7,7 +7,7 @@ COPY vite.config.js ./
 COPY resources/ resources/
 RUN npm run build
 
-FROM php:8.5-fpm@sha256:f665ad19c093eee54db3a03c89102d6828b1bbf4f327689e5947a8686c6585a1
+FROM php:8.5-fpm@sha256:f665ad19c093eee54db3a03c89102d6828b1bbf4f327689e5947a8686c6585a1 AS runtime
 
 RUN apt-get update && apt-get install -y \
         unzip \
@@ -22,5 +22,16 @@ RUN apt-get update && apt-get install -y \
 COPY --from=composer:2.11.2@sha256:cd3a90dc5624c59a2f9ddf80dad08569f06416db31de519024f249d63bca554b /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
+
+FROM runtime AS ci
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git \
+        openssh-client \
+        jq \
+        python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM runtime AS app
 
 COPY --from=assets /app/public/build public/build

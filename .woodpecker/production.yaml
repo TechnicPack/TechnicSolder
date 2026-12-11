@@ -1,0 +1,65 @@
+when:
+  - event: tag
+    ref: refs/tags/v*
+    evaluate: 'CI_COMMIT_REF matches "^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$"'
+  - event: cron
+    cron: production-refresh
+    ref: refs/heads/main
+  - event: manual
+    ref: refs/heads/main
+
+concurrency: 1
+workspace:
+  base: /woodpecker
+  path: tooling
+
+variables:
+  - &runtime
+    # Preloaded on the agent: docker build --target ci -f docker/Dockerfile .
+    # The tag is the SHA-256 of docker/Dockerfile. Never fall back to Docker Hub.
+    image: localhost/technicsolder-ci:dcd087cce101fdaf2d8273c8f03fb5da4bb706ca582ced337fa16dec67827643
+    pull: false
+  - &ssh
+    DEPLOY_HOST: {from_secret: DEPLOY_HOST}
+    DEPLOY_PORT: {from_secret: DEPLOY_PORT}
+    DEPLOY_USER: {from_secret: DEPLOY_USER}
+    DEPLOY_PATH: {from_secret: DEPLOY_PATH}
+    SSH_PRIVATE_KEY: {from_secret: DEPLOY_SSH_KEY}
+    SSH_KNOWN_HOSTS: {from_secret: DEPLOY_KNOWN_HOSTS}
+
+steps:
+  - name: route
+    <<: *runtime
+    commands: bash .woodpecker/production.sh route
+  - name: inspect
+    <<: *runtime
+    when:
+      - event: cron
+      - event: manual
+        evaluate: 'OPERATION == "refresh"'
+    environment: *ssh
+    commands: bash .woodpecker/production.sh inspect
+  - name: test
+    <<: *runtime
+    commands: bash .woodpecker/production.sh test
+  - name: deploy
+    <<: *runtime
+    environment:
+      <<: *ssh
+      HEALTH_URL: {from_secret: DEPLOY_HEALTH_URL}
+      HEALTH_HOST: {from_secret: DEPLOY_HEALTH_HOST}
+    commands: bash .woodpecker/production.sh deploy
+  - name: audit
+    <<: *runtime
+    when:
+      - status: [success, failure]
+    environment: *ssh
+    commands: bash .woodpecker/production.sh audit
+  - name: notify
+    <<: *runtime
+    when:
+      - status: [success, failure]
+    failure: ignore
+    environment:
+      DISCORD_WEBHOOK_URL: {from_secret: DISCORD_WEBHOOK_URL}
+    commands: python3 -I .woodpecker/notify.py
