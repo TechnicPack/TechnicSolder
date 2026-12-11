@@ -22,7 +22,7 @@ variables:
   - &ssh
     DEPLOY_HOST: {from_secret: DEPLOY_HOST}
     DEPLOY_PORT: {from_secret: DEPLOY_PORT}
-    DEPLOY_USER: {from_secret: DEPLOY_USER}
+    DEPLOY_USER: deploy
     DEPLOY_PATH: {from_secret: DEPLOY_PATH}
     SSH_PRIVATE_KEY: {from_secret: DEPLOY_SSH_KEY}
     SSH_KNOWN_HOSTS: {from_secret: DEPLOY_KNOWN_HOSTS}

@@ -20,13 +20,13 @@ Release and refresh operations share a serial workflow and a server-side lock; n
 
 Keep Woodpecker registration closed and admit only deployment-trusted principals. For the project, disable **Sync visibility with forge**, select **Private**, disable pull requests and cancellation, and leave all trusted capabilities off. Review instance administrators, GitHub push access and tag bypass permissions before granting access: pipeline configuration can request credentials. Public GitHub statuses report the workflow result and link; the pipeline logs, dependency details and audit findings belong in private CI.
 
-Provision these **project secrets** for **tag, cron and manual** events only. Never put target values in repository files or public statuses.
+The workflow connects as `deploy`. Provision the following **project secrets** for **tag, cron and manual** events only; keep their values out of repository files and public statuses.
 
 | Secret | Purpose |
 |---|---|
 | `DEPLOY_SSH_KEY` | Dedicated restricted deployment key; authorize only its public half through technic-infra |
 | `DEPLOY_KNOWN_HOSTS` | Independently verified SSH host key(s) |
-| `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER` | SSH destination and account |
+| `DEPLOY_HOST`, `DEPLOY_PORT` | SSH destination and port |
 | `DEPLOY_PATH` | Absolute checkout path |
 | `DEPLOY_HEALTH_URL`, `DEPLOY_HEALTH_HOST` | Server-local version endpoint and virtual host |
 | `DISCORD_WEBHOOK_URL` | Private deployment notification destination |
