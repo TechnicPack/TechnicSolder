@@ -63,6 +63,7 @@ services:
       - SOLDER_ADVANCED_MODE=${SOLDER_ADVANCED_MODE:-false}
       - SOLDER_INITIAL_ADMIN_EMAIL=${SOLDER_INITIAL_ADMIN_EMAIL:-}
       - SOLDER_INITIAL_ADMIN_PASSWORD=${SOLDER_INITIAL_ADMIN_PASSWORD:-}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
     volumes:
       - .:/var/www/html
     command: ["/bin/bash", "/var/www/html/docker/entrypoint.sh"]
