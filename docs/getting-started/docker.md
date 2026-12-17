@@ -207,7 +207,13 @@ The development stack is accessible on port **8080** by default.
 
 ## HTTPS and Reverse Proxies
 
-The default Docker setup serves Solder over HTTP on the configured `SOLDER_PORT`. For HTTPS, place a reverse proxy (such as [Caddy](https://caddyserver.com/), [Traefik](https://traefik.io/), or nginx with certbot) in front of the stack and set `APP_URL` to your `https://` address.
+The default Docker setup serves Solder over HTTP on the configured `SOLDER_PORT`. For HTTPS, place a reverse proxy (such as [Caddy](https://caddyserver.com/), [Traefik](https://traefik.io/), or nginx with certbot) in front of the stack. Then configure `APP_URL` and `TRUSTED_PROXIES` in your `.env` file using your public HTTPS URL and your proxy's IP address or CIDR range (comma-separated if multiple). Furthermore, set the `SESSION_SECURE_COOKIE` to `true`:
+
+    ```ini
+    APP_URL=https://solder.example.com
+    TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12
+    SESSION_SECURE_COOKIE=true
+    ```
 
 !!! tip
-    If your reverse proxy terminates TLS, make sure it passes the `X-Forwarded-Proto` header so Solder knows the original request was HTTPS.
+    If your reverse proxy terminates TLS, make sure it passes the `X-Forwarded-Proto` header so Solder knows the original request was HTTPS.´
