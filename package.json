@@ -11,10 +11,10 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "fontaine": "^1.1.0",
+    "fontaine": "^1.1.1",
     "laravel-vite-plugin": "^3.2.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.1"
+    "vite": "^8.4.5"
   },
   "dependencies": {
     "@alpinejs/collapse": "^3.17.6",
