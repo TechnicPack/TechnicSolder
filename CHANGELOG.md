@@ -4,6 +4,12 @@ All notable changes to Technic Solder will be documented in this file.
 
 ## [Unreleased]
 
+## [1.5.6] - 2026-12-24
+
+### Changed
+
+- Updated Guzzle, Laravel, Fortify and Vite. Rebuild and recreate containers to apply the Node.js, nginx, Redis and Valkey image updates.
+
 ## [1.5.5] - 2026-12-11
 
 ### Changed
