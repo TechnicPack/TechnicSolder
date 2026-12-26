@@ -39,7 +39,7 @@
         "guzzlehttp/guzzle": "^8.8.1",
         "knplabs/github-api": "^3.16.1",
         "laravel/fortify": "^1.45.0",
-        "laravel/framework": "^13.48.0",
+        "laravel/framework": "^13.49.0",
         "laravel/sanctum": "^4.5.0",
         "laravel/tinker": "^3.2.0"
     },
