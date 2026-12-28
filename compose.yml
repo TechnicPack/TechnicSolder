@@ -68,7 +68,7 @@ services:
     command: ["/bin/bash", "/var/www/html/docker/entrypoint.sh"]
 
   mysql:
-    image: mariadb:lts@sha256:805c8e104bd563d5bfa24fadd3f31cd419ea859cb5277f32b5dbf2db714f9ed1
+    image: mariadb:lts@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021
     restart: always
     environment:
       - MYSQL_DATABASE=${DB_DATABASE:-solder}
