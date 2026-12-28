@@ -39,6 +39,33 @@ docker compose up -d --build
 
 The container entrypoint handles migrations and optimization automatically on startup.
 
+### PostgreSQL major upgrades in Docker
+
+The standard `compose.yml` uses MariaDB. These steps are for the single Solder database in `compose.dev.yml` when the PostgreSQL major version changes (for example, 18 to 19 in Solder 1.5.7). A Laravel migration cannot upgrade PostgreSQL's on-disk format.
+
+1. **Before updating**, stop Solder and all other writers, including SolderJS. Keep the old PostgreSQL service running. Use the same Compose project and database credentials throughout. From the repository root, save a private dump outside the checkout:
+
+    ```bash
+    docker compose -f compose.dev.yml stop nginx solder
+    docker compose -f compose.dev.yml up -d --wait postgres
+    (umask 077; set -C; docker compose -f compose.dev.yml exec -T postgres \
+      sh -ec 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$HOME/solder-pg18.dump")
+    ```
+
+    Continue only if the dump succeeded. If you already updated, use the previous Compose file and matching PostgreSQL image with the original volume to make the dump. Do not run `down -v`.
+
+2. Stop the old database, update Solder and restore into a **new** volume. Substitute your own dump path and an unused volume name for each upgrade.
+
+    ```bash
+    docker compose -f compose.dev.yml stop postgres
+    git pull --ff-only
+    bash docker/restore-postgres.sh "$HOME/solder-pg18.dump" technicsolder-dev_pg19
+    ```
+
+3. After the restore succeeds, set `SOLDER_POSTGRES_VOLUME=technicsolder-dev_pg19` in the project `.env` (replace any previous setting). Start the stack with `docker compose -f compose.dev.yml up -d --build`. Verify your modpacks and builds before resuming other writers. Keep the dump and original volume until you have verified the upgrade.
+
+If the restore fails, use another unused volume name for the retry. To roll back, stop the stack, restore the previous checkout and volume setting (unset it for the original default), and start the old stack. Writes made on the new database will not be present on the old one.
+
 ## Catalog Integrity Migration
 
 Before upgrading, put every Solder instance into maintenance mode and stop background jobs, integrations, and other processes that can write to its database. Keep them stopped until migrations finish. For Docker deployments, stop other application replicas before starting the updated container, which runs migrations automatically.

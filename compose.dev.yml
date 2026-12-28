@@ -58,4 +58,5 @@ services:
 
 volumes:
   postgres_data:
+    name: ${SOLDER_POSTGRES_VOLUME:-${COMPOSE_PROJECT_NAME}_postgres_data}
   vendor:

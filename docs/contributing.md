@@ -4,6 +4,8 @@
 
 The dev environment uses Docker with PostgreSQL and Redis. It runs on port 8080 to avoid conflicting with a production instance.
 
+Before switching PostgreSQL major versions, follow the [Docker database migration](guides/updating.md#postgresql-major-upgrades-in-docker) to preserve existing development data.
+
 ### Prerequisites
 
 - Docker and Docker Compose v2
