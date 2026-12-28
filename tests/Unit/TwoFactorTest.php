@@ -3,7 +3,6 @@
 namespace Tests\Unit;
 
 use App\Models\User;
-use App\Models\UserPermission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -43,30 +42,6 @@ final class TwoFactorTest extends TestCase
         $this->post('/user/confirmed-two-factor-authentication', ['code' => $code]);
 
         $user->refresh();
-    }
-
-    private function createUserWithPermissions(array $perms = []): User
-    {
-        $user = new User;
-        $user->username = 'testuser2fa';
-        $user->email = 'test2fa@example.com';
-        $user->password = 'password';
-        $user->created_ip = '127.0.0.1';
-        $user->created_by_user_id = 1;
-        $user->updated_by_user_id = 1;
-        $user->updated_by_ip = '127.0.0.1';
-        $user->save();
-
-        $permission = new UserPermission;
-        $permission->user_id = $user->id;
-        foreach ($perms as $key => $value) {
-            $permission->{$key} = $value;
-        }
-        $permission->save();
-
-        $user->load('permission');
-
-        return $user;
     }
 
     // --- Setup flow ---
@@ -367,8 +342,7 @@ final class TwoFactorTest extends TestCase
 
     public function test_admin_can_reset_user_2fa(): void
     {
-        $targetUser = $this->createUserWithPermissions();
-        $this->actingAs($targetUser);
+        $targetUser = User::factory()->create();
         $this->enableAndConfirm2FA($targetUser);
 
         $admin = User::find(1);
@@ -384,14 +358,11 @@ final class TwoFactorTest extends TestCase
 
     public function test_admin_with_solder_users_can_reset_2fa(): void
     {
-        $targetUser = $this->createUserWithPermissions();
-        $this->actingAs($targetUser);
+        $targetUser = User::factory()->create();
         $this->enableAndConfirm2FA($targetUser);
 
-        $admin = $this->createUserWithPermissions(['solder_users' => true]);
-        $admin->username = 'adminuser';
-        $admin->email = 'admin2@example.com';
-        $admin->save();
+        $admin = User::factory()->create();
+        $admin->permission->update(['solder_users' => true]);
 
         $response = $this->actingAs($admin)
             ->post('/user/'.$targetUser->id.'/reset-2fa');
@@ -403,19 +374,10 @@ final class TwoFactorTest extends TestCase
 
     public function test_non_admin_cannot_reset_user_2fa(): void
     {
-        $targetUser = $this->createUserWithPermissions();
-        $this->actingAs($targetUser);
+        $targetUser = User::factory()->create();
         $this->enableAndConfirm2FA($targetUser);
 
-        $regularUser = $this->createUserWithPermissions();
-        $regularUser->username = 'regular';
-        $regularUser->email = 'regular@example.com';
-        $regularUser->save();
-
-        $perm = new UserPermission;
-        $perm->user_id = $regularUser->id;
-        $perm->save();
-        $regularUser->load('permission');
+        $regularUser = User::factory()->create();
 
         $response = $this->actingAs($regularUser)
             ->post('/user/'.$targetUser->id.'/reset-2fa');
