@@ -13,7 +13,8 @@ case "$1" in
     refresh)
         cp "$RUNNER_TEMP/deployed-composer.lock" composer.lock
         composer validate --strict
-        if report=$(composer audit --locked --no-dev --format=json); then
+        # CI installs the entire lock, so dev advisories also need targeted repair.
+        if report=$(composer audit --locked --format=json); then
             # A full update would otherwise reject even an already deployed fix.
             allow_deployed_versions
         else
@@ -34,4 +35,4 @@ case "$1" in
 esac
 
 composer update "${update[@]}"
-composer audit --locked --no-dev
+composer audit --locked
