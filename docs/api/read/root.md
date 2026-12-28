@@ -15,7 +15,7 @@ curl https://solder.example.com/api/
 ```json
 {
   "api": "TechnicSolder",
-  "version": "1.5.6",
+  "version": "1.5.7",
   "stream": "rolling"
 }
 ```

@@ -4,6 +4,14 @@ All notable changes to Technic Solder will be documented in this file.
 
 ## [Unreleased]
 
+## [1.5.7] - 2026-12-28
+
+### Changed
+
+- The Redis PHP extension is now optional. Update checks no longer require the GitHub SDK.
+- Updated Laravel, Vite and the Laravel Vite plugin. Rebuild and recreate containers to apply the PHP, MariaDB, Redis and Valkey image updates.
+- **Development only:** Docker Compose now uses PostgreSQL 19. To keep existing data, dump your PostgreSQL 18 database before switching and restore it into a fresh PostgreSQL 19 volume. Do not reuse the PostgreSQL 18 data directory directly.
+
 ## [1.5.6] - 2026-12-24
 
 ### Changed
@@ -297,6 +305,8 @@ All notable changes to Technic Solder will be documented in this file.
 - Error message display for invalid 2FA recovery codes
 - Sidebar overflow when modpack list is long
 
+[1.5.7]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.6...v1.5.7
+[1.5.6]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.5...v1.5.6
 [1.5.5]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.4...v1.5.5
 [1.5.4]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.3...v1.5.4
 [1.5.3]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.2...v1.5.3
