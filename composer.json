@@ -33,9 +33,7 @@
     "require": {
         "php": "^8.4",
         "ext-curl": "*",
-        "ext-json": "*",
         "ext-pdo": "*",
-        "ext-redis": "*",
         "guzzlehttp/guzzle": "^8.8.1",
         "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.48.0",
@@ -52,6 +50,9 @@
         "mockery/mockery": "^1.6.15",
         "nunomaduro/collision": "^8.10.0",
         "phpunit/phpunit": "^12.5.50"
+    },
+    "suggest": {
+        "ext-redis": "Required when using Redis or Valkey for caching, sessions or queues."
     },
     "config": {
         "optimize-autoloader": true,

@@ -22,7 +22,9 @@ This guide walks through installing Technic Solder directly on a Linux server.
 
 ### Required PHP Extensions
 
-BCMath, cURL, ctype, fileinfo, JSON, mbstring, OpenSSL, PDO, Redis, Tokenizer, XML, ZIP
+BCMath, cURL, ctype, fileinfo, mbstring, OpenSSL, PDO, Tokenizer, XML, ZIP
+
+Install the PHP Redis extension only if you use Redis or Valkey for caching, sessions, or queues. The default file cache, file sessions, and synchronous queue do not need it.
 
 ### Example: Ubuntu LTS
 
@@ -43,7 +45,10 @@ sudo apt update
 
 # If you're using PostgreSQL, replace php8.5-mysql with php8.5-pgsql
 sudo apt install git unzip php8.5 php8.5-bcmath php8.5-cli php8.5-curl \
-    php8.5-fpm php8.5-mbstring php8.5-mysql php8.5-redis php8.5-xml php8.5-zip
+    php8.5-fpm php8.5-mbstring php8.5-mysql php8.5-xml php8.5-zip
+
+# Only if using Redis or Valkey
+sudo apt install php8.5-redis
 ```
 
 ## Installing Node.js
