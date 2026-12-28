@@ -6,6 +6,7 @@ use App\Models\Mod;
 use App\Models\Modversion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 final class DashboardTest extends TestCase
@@ -17,6 +18,7 @@ final class DashboardTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        Http::fake(['api.github.com/*' => Http::failedConnection()]);
     }
 
     public function test_dashboard_shows_unused_mod_versions(): void
@@ -53,5 +55,6 @@ final class DashboardTest extends TestCase
         $response->assertOk();
         $response->assertSee('Unused Mod Versions');
         $response->assertSee('No unused mod versions found.');
+        $response->assertSee('Unable to fetch the changelog');
     }
 }

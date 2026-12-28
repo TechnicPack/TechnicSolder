@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 use Tests\TestCase;
 
@@ -16,6 +17,7 @@ final class BaseTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        Http::fake(['api.github.com/*' => 503]);
 
         Session::start();
     }

@@ -2,68 +2,74 @@
 
 namespace App\Libraries;
 
-use Github\Client;
-use RuntimeException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 class UpdateUtils
 {
-    private static Client $githubClient;
+    private const CHANGELOG_LIMIT = 10;
 
-    public static function getGithubClient(): Client
+    public static function getLatestVersion(bool $forceRefresh = false): ?string
     {
-        return self::$githubClient ??= new Client;
-    }
+        $key = 'update:github:tags';
+        $tags = $forceRefresh ? null : Cache::get($key);
 
-    public static function getUpdateCheck($forceRefresh = false): bool
-    {
-        if ($forceRefresh) {
-            cache()->forget('update:github:tags');
+        if ($tags === null) {
+            $tags = self::github('tags', ['per_page' => 1]);
+            $name = $tags[0]['name'] ?? null;
+            if (! is_string($name) || $name === '') {
+                return null;
+            }
+
+            Cache::put($key, $tags, now()->addHour());
         }
 
-        $allVersions = self::getAllVersions();
+        return $tags[0]['name'] ?? null;
+    }
 
-        if (! array_key_exists('error', $allVersions)) {
-            if (version_compare(self::getLatestVersion()['name'], SOLDER_VERSION, '>')) {
-                return true;
+    public static function isUpdateAvailable(string $version): bool
+    {
+        return version_compare(ltrim($version, 'v'), SOLDER_VERSION, '>');
+    }
+
+    public static function getLatestChangeLog(string $branch = 'main'): array
+    {
+        $key = 'update:github:changelog:'.$branch;
+        $commits = Cache::get($key);
+        if ($commits !== null) {
+            return count($commits) > self::CHANGELOG_LIMIT ? array_slice($commits, 0, self::CHANGELOG_LIMIT) : $commits;
+        }
+
+        $commits = self::github('commits', ['sha' => $branch, 'per_page' => self::CHANGELOG_LIMIT]);
+        foreach ($commits as $commit) {
+            if (! isset($commit['sha'], $commit['html_url'], $commit['commit']['message'], $commit['commit']['author']['date'])) {
+                return [];
             }
         }
 
-        return false;
-    }
-
-    public static function getLatestVersion()
-    {
-        $allVersions = self::getAllVersions();
-        if (array_key_exists('error', $allVersions)) {
-            return $allVersions;
+        if ($commits !== []) {
+            Cache::put($key, $commits, now()->addHour());
         }
 
-        return $allVersions[0];
+        return $commits;
     }
 
-    public static function getAllVersions()
+    private static function github(string $endpoint, array $query): array
     {
-        $client = self::getGithubClient();
-
         try {
-            return cache()->remember('update:github:tags', now()->addMinutes(60), function () use ($client) {
-                return $client->repo()->tags('technicpack', 'technicsolder');
-            });
-        } catch (RuntimeException $e) {
-            return ['error' => 'Unable to fetch versions from Github: '.$e->getMessage()];
+            $response = Http::baseUrl('https://api.github.com/repos/TechnicPack/TechnicSolder')
+                ->withUserAgent('TechnicSolder/'.SOLDER_VERSION)
+                ->accept('application/vnd.github+json')
+                ->connectTimeout(3)
+                ->timeout(5)
+                ->get($endpoint, $query);
+        } catch (ConnectionException) {
+            return [];
         }
-    }
 
-    public static function getLatestChangeLog($branch = 'main')
-    {
-        $client = self::getGithubClient();
+        $data = $response->successful() ? $response->json() : null;
 
-        try {
-            return cache()->remember('update:github:changelog:'.$branch, now()->addMinutes(60), function () use ($client, $branch) {
-                return $client->repo()->commits()->all('technicpack', 'technicsolder', ['sha' => $branch]);
-            });
-        } catch (RuntimeException $e) {
-            return ['error' => 'Unable to fetch changelog from Github: '.$e->getMessage()];
-        }
+        return is_array($data) && array_is_list($data) ? $data : [];
     }
 }

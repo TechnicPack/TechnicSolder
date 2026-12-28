@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -19,6 +20,7 @@ final class AuthTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        Http::fake(['api.github.com/*' => Http::response([['name' => 'v99.0.0']])]);
     }
 
     public function test_login_with_valid_credentials(): void
@@ -114,6 +116,7 @@ final class AuthTest extends TestCase
 
         $user->refresh();
         $this->assertSame('10.0.0.1', $user->last_ip, 'last_ip must not be recorded until the 2FA challenge passes.');
+        Http::assertNothingSent();
     }
 
     public function test_last_ip_is_updated_after_two_factor_challenge_completes(): void
@@ -145,6 +148,7 @@ final class AuthTest extends TestCase
 
         $user->refresh();
         $this->assertSame('127.0.0.1', $user->last_ip);
+        $this->assertTrue(Cache::get('update'));
     }
 
     public function test_password_is_rehashed_on_login(): void

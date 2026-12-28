@@ -173,9 +173,9 @@
                             <code class="ml-1.5 px-2 py-0.5 rounded bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 text-xs font-semibold align-middle">v{{ SOLDER_VERSION }}</code>
                         @endif
                     </p>
-                    @if (array_key_exists('error', $changelog))
+                    @if (empty($changelog))
                         <div class="ui-alert ui-alert-warning p-3">
-                            {{ $changelog['error'] }}
+                            Unable to fetch the changelog from GitHub.
                         </div>
                     @else
                         <div class="divide-y divide-gray-100 dark:divide-gray-800">

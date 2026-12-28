@@ -30,8 +30,13 @@ class UpdateUserLoginDetails
         // Best-effort banner data behind a 60 minute cache. It reaches out to
         // the GitHub API, so it must not hold up the login response.
         defer(function () use ($user) {
-            if ($user->permission->solder_full && UpdateUtils::getUpdateCheck()) {
-                cache()->put('update', true, now()->addMinutes(60));
+            if (! $user->permission->solder_full) {
+                return;
+            }
+
+            $version = UpdateUtils::getLatestVersion();
+            if ($version !== null && UpdateUtils::isUpdateAvailable($version)) {
+                cache()->put('update', true, now()->addHour());
             }
         });
     }

@@ -35,13 +35,10 @@ class DashboardController extends Controller
             ->limit(20)
             ->get();
 
-        $rawChangeLog = UpdateUtils::getLatestChangeLog();
-        $changelogJson = array_key_exists('error', $rawChangeLog) ? $rawChangeLog : array_slice($rawChangeLog, 0, 10);
-
         return view('dashboard.index')
             ->with('modversions', $modversions)
             ->with('builds', $builds)
             ->with('unusedModversions', $unusedModversions)
-            ->with('changelog', $changelogJson);
+            ->with('changelog', UpdateUtils::getLatestChangeLog());
     }
 }

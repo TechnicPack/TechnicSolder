@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\UserPermission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -18,6 +19,7 @@ final class TwoFactorTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        Http::fake(['api.github.com/*' => 503]);
     }
 
     private function confirmPassword(): void

@@ -37,7 +37,6 @@
         "ext-pdo": "*",
         "ext-redis": "*",
         "guzzlehttp/guzzle": "^8.8.1",
-        "knplabs/github-api": "^3.16.1",
         "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.48.0",
         "laravel/sanctum": "^4.5.0",
@@ -57,10 +56,7 @@
     "config": {
         "optimize-autoloader": true,
         "preferred-install": "dist",
-        "sort-packages": true,
-        "allow-plugins": {
-            "php-http/discovery": true
-        }
+        "sort-packages": true
     },
     "extra": {
         "laravel": {

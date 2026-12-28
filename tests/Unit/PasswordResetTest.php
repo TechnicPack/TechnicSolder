@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -117,6 +118,7 @@ final class PasswordResetTest extends TestCase
         });
 
         // Verify new password works
+        Http::fake(['api.github.com/*' => 503]);
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'new-password-123',

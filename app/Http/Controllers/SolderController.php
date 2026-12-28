@@ -19,19 +19,14 @@ class SolderController extends Controller
 
     public function getUpdate(): View
     {
-        $rawChangeLog = UpdateUtils::getLatestChangeLog();
-        $changelog = array_key_exists('error', $rawChangeLog) ? $rawChangeLog : array_slice($rawChangeLog, 0, 10);
-        $latestCommit = array_key_exists('error', $rawChangeLog) ? $rawChangeLog : $rawChangeLog[0];
+        $version = UpdateUtils::getLatestVersion();
 
-        $rawLatestVersion = UpdateUtils::getLatestVersion();
-        $latestVersion = array_key_exists('error', $rawLatestVersion) ? $rawLatestVersion : $rawLatestVersion['name'];
-
-        $latestData = [
-            'version' => $latestVersion,
-            'commit' => $latestCommit,
-        ];
-
-        return view('solder.update')->with('changelog', $changelog)->with('currentVersion', SOLDER_VERSION)->with('latestData', $latestData);
+        return view('solder.update', [
+            'currentVersion' => SOLDER_VERSION,
+            'latestVersion' => $version,
+            'updateAvailable' => $version === null ? null : UpdateUtils::isUpdateAvailable($version),
+            'changelog' => UpdateUtils::getLatestChangeLog(),
+        ]);
     }
 
     public function getUpdateCheck(): JsonResponse
@@ -40,23 +35,26 @@ class SolderController extends Controller
             abort(404);
         }
 
-        if (UpdateUtils::getUpdateCheck(true)) {
-            Cache::put('update', true, now()->addMinutes(60));
-
+        $version = UpdateUtils::getLatestVersion(forceRefresh: true);
+        if ($version === null) {
             return response()->json([
-                'success' => true,
-                'update' => true,
-            ]);
-        } else {
-            if (Cache::has('update')) {
-                Cache::forget('update');
-            }
-
-            return response()->json([
-                'success' => true,
-                'update' => false,
+                'success' => false,
+                'reason' => 'Unable to fetch the latest version from GitHub.',
             ]);
         }
+
+        $update = UpdateUtils::isUpdateAvailable($version);
+        if ($update) {
+            Cache::put('update', true, now()->addHour());
+        } else {
+            Cache::forget('update');
+        }
+
+        return response()->json([
+            'success' => true,
+            'update' => $update,
+            'version' => $version,
+        ]);
     }
 
     public function getCacheMinecraft(): JsonResponse

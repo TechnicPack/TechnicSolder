@@ -7,7 +7,31 @@
 
     <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
         {{-- Left column --}}
-        <div class="space-y-6">
+        <div class="space-y-6"
+             x-data="{
+                 loading: false,
+                 version: @js($latestVersion),
+                 update: @js($updateAvailable),
+                 errorMessage: '',
+                 async checkUpdate() {
+                     this.loading = true;
+                     try {
+                         const data = await window.ajax('{{ route('solder.updateCheck') }}');
+                         if (data.success) {
+                             this.version = data.version;
+                             this.update = data.update;
+                         } else {
+                             this.update = null;
+                             this.errorMessage = data.reason;
+                         }
+                     } catch (e) {
+                         this.update = null;
+                         this.errorMessage = e.message;
+                     } finally {
+                         this.loading = false;
+                     }
+                 }
+             }">
             {{-- Solder Versioning --}}
             <div class="ui-card">
                 <div class="ui-card-header">
@@ -20,64 +44,35 @@
                     </div>
                     <div class="flex items-center gap-2 text-sm">
                         <span class="font-medium text-gray-700 dark:text-gray-300">Latest Version:</span>
-                        @if (is_array($latestData['version']) && array_key_exists('error', $latestData['version']))
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">{{ $latestData['version']['error'] }}</span>
-                        @else
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">{{ $latestData['version'] }}</span>
-                        @endif
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+                              x-text="version ?? 'Unavailable'">{{ $latestVersion ?? 'Unavailable' }}</span>
                     </div>
                     <div class="flex items-center gap-2 text-sm">
                         <span class="font-medium text-gray-700 dark:text-gray-300">Latest Commit:</span>
-                        @if (array_key_exists('error', $changelog))
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">{{ $latestData['commit']['error'] }}</span>
-                        @else
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-mono">{{ $latestData['commit']['sha'] }}</span>
-                        @endif
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-mono">{{ $changelog[0]['sha'] ?? 'Unavailable' }}</span>
                     </div>
                 </div>
             </div>
 
             {{-- Update Check --}}
-            <div class="ui-card"
-                 x-data="{
-                     loading: false,
-                     status: '{{ Cache::get('update') ? 'outdated' : 'up-to-date' }}',
-                     async checkUpdate() {
-                         this.loading = true;
-                         try {
-                             const data = await window.ajax('{{ URL::to('solder/update-check/') }}/');
-                             if (data.success) {
-                                 this.status = data.update ? 'outdated' : 'up-to-date';
-                             } else {
-                                 this.status = 'error';
-                                 this.errorMessage = data.reason;
-                             }
-                         } catch (e) {
-                             this.status = 'error';
-                             this.errorMessage = e.message;
-                         }
-                         this.loading = false;
-                     },
-                     errorMessage: ''
-                 }">
+            <div class="ui-card">
                 <div class="ui-card-header">
                     <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Update Check</h2>
                 </div>
                 <div class="px-5 py-4">
-                    <div x-show="status === 'outdated'"
+                    <div x-show="update === true" style="display: none"
                          class="ui-alert ui-alert-danger mb-4 p-4">
                         Solder is out of date. Please refer to the wiki on how to update.
                     </div>
 
-                    <div x-show="status === 'up-to-date'"
+                    <div x-show="update === false" style="display: none"
                          class="ui-alert ui-alert-success mb-4 p-4">
                         Solder is up to date.
                     </div>
 
-                    <div x-show="status === 'error'"
-                         style="display: none"
+                    <div x-show="update === null" style="display: none"
                          class="ui-alert ui-alert-danger mb-4 p-4">
-                        Error checking for update: <span x-text="errorMessage"></span>
+                        Error checking for update: <span x-text="errorMessage || 'Unable to fetch the latest version from GitHub.'"></span>
                     </div>
 
                     <div class="flex items-center gap-3">
@@ -109,18 +104,20 @@
                 </h2>
             </div>
             <div class="px-5 py-4">
-                @if (array_key_exists('error', $changelog))
+                @if (empty($changelog))
                     <div class="ui-alert ui-alert-warning mb-4 p-4">
-                        {{ $changelog['error'] }}
+                        Unable to fetch the changelog from GitHub.
                     </div>
                 @else
                     <div class="divide-y divide-gray-200 dark:divide-gray-800">
                         @foreach ($changelog as $change)
                             <a href="{{ $change['html_url'] }}" target="_blank"
                                class="flex items-start gap-3 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/50 -mx-2 px-2 rounded transition-colors">
-                                <img src="{{ $change['author']['avatar_url'] ?? $change['committer']['avatar_url'] }}"
-                                     alt="{{ $change['author']['login'] ?? $change['commit']['author']['name'] ?? $change['committer']['login'] }}"
-                                     class="size-6 rounded-full shrink-0 mt-0.5">
+                                @if ($avatar = $change['author']['avatar_url'] ?? $change['committer']['avatar_url'] ?? null)
+                                    <img src="{{ $avatar }}"
+                                         alt="{{ $change['author']['login'] ?? $change['commit']['author']['name'] ?? $change['committer']['login'] ?? '' }}"
+                                         class="size-6 rounded-full shrink-0 mt-0.5">
+                                @endif
                                 <div class="flex-1 min-w-0">
                                     <p class="truncate">{{ $change['commit']['message'] }}</p>
                                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
