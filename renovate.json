@@ -25,6 +25,12 @@
       "allowedVersions": "<8.6"
     },
     {
+      "description": "Avoid stuck Docker digest age checks (renovatebot/renovate#45236)",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["digest"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
       "description": "Group all non-major updates into a single PR",
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "non-major dependencies"
