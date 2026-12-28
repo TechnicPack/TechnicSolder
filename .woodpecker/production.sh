@@ -44,9 +44,9 @@ case "$1" in
         if [[ $(<"$RUNNER_TEMP/operation") == refresh ]]; then
             "$ssh_script" inspect > "$RUNNER_TEMP/deployed-commit"
             printf 'Retrieved deployed commit %s.\n' "$(<"$RUNNER_TEMP/deployed-commit")"
+            "$ssh_script" deployed-lock > "$RUNNER_TEMP/deployed-composer.lock"
+            echo 'Retrieved last healthy production lock.'
         fi
-        "$ssh_script" deployed-lock > "$RUNNER_TEMP/deployed-composer.lock"
-        echo 'Retrieved last healthy production lock.'
         ;;
     test)
         echo failure > "$RUNNER_TEMP/test.result"
