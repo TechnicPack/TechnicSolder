@@ -207,10 +207,12 @@ Certbot will automatically modify your server blocks / vhosts to listen on port 
 
 If Solder sits behind a reverse proxy or load balancer that terminates TLS, the application itself runs on plain HTTP but needs to know that external traffic is encrypted. Configure two things:
 
-1. **Set `APP_URL` to `https://`** in your `.env` file:
+1. **Configure `APP_URL` and `TRUSTED_PROXIES`** in your `.env` file using your public HTTPS URL and your proxy's IP address or CIDR range (comma-separated if multiple). Furthermore, **set the `SESSION_SECURE_COOKIE` to `true`**:
 
     ```ini
     APP_URL=https://solder.example.com
+    TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12
+    SESSION_SECURE_COOKIE=true
     ```
 
 2. **Tell PHP that HTTPS is active.** In nginx, uncomment the `fastcgi_param` line in the Solder server block:
