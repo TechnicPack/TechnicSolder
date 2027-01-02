@@ -34,22 +34,22 @@
         "php": "^8.4",
         "ext-curl": "*",
         "ext-pdo": "*",
-        "guzzlehttp/guzzle": "^8.8.1",
+        "guzzlehttp/guzzle": "^8.9.1",
         "laravel/fortify": "^1.45.0",
-        "laravel/framework": "^13.49.0",
+        "laravel/framework": "^13.50.0",
         "laravel/sanctum": "^4.5.0",
         "laravel/tinker": "^3.2.0"
     },
     "require-dev": {
-        "fruitcake/laravel-debugbar": "^4.4.5",
-        "barryvdh/laravel-ide-helper": "^3.8.0",
+        "fruitcake/laravel-debugbar": "^4.4.6",
+        "barryvdh/laravel-ide-helper": "^3.9.0",
         "fakerphp/faker": "^1.24.1",
         "larastan/larastan": "^3.16.0",
         "laravel/boost": "^2.11.2",
         "laravel/pint": "^1.33.0",
         "mockery/mockery": "^1.6.15",
         "nunomaduro/collision": "^8.10.0",
-        "phpunit/phpunit": "^12.5.50"
+        "phpunit/phpunit": "^12.5.52"
     },
     "suggest": {
         "ext-redis": "Required when using Redis or Valkey for caching, sessions or queues."
